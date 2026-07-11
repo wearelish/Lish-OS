@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Git
+.git/
+.gitignore
+
+# Docker
+Dockerfile
+.dockerignore
+
+# Docs and config files not needed at runtime
+README.md
+*.md
+alembic.ini
+
+# Tests
+tests/
+
+# IDE
+.idea/
+.vscode/
+
+# Env files (injected at runtime)
+.env
+.env.*

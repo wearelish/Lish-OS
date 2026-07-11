@@ -1,0 +1,40 @@
+# Build output
+.next/
+out/
+
+# Dependencies (reinstalled inside Docker)
+node_modules/
+
+# Git
+.git/
+.gitignore
+
+# Docker
+Dockerfile
+.dockerignore
+
+# Environment files (injected at runtime)
+.env
+.env.*
+.env.local
+.env.*.local
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Tests / storybook
+**/*.test.ts
+**/*.test.tsx
+**/*.spec.ts
+**/*.spec.tsx
+__tests__/
+
+# Docs
+*.md
+README*
+
+# Type-check artifacts
+*.tsbuildinfo
