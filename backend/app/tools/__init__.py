@@ -1,21 +1,27 @@
-"""Tools package — callable tool definitions for AI employees (future).
+"""Tools package — dynamic tool registration and dispatch.
 
-Tools are discrete capabilities (web search, file read, API call) that
-AI employees can invoke during task execution.  No tools are implemented
-in Sprint 2; this package defines the interface only.
+Sub-modules
+-----------
+base_tool.py    BaseTool ABC + ToolParameter / ToolInput / ToolResult.
+tool_registry.py ToolRegistry — indexed by name, category, and tag.
+tool_manager.py  ToolManager — execute pipeline with validation.
+base.py          Sprint 2 BaseTool stub (preserved for compat).
 
 Public API::
 
-    from app.tools import BaseTool, ToolResult
-
-    class MyTool(BaseTool):
-        name = "my_tool"
-        description = "Does something useful."
-
-        async def run(self, **kwargs) -> ToolResult:
-            return ToolResult(output="result")
+    from app.tools import BaseTool, ToolInput, ToolResult
+    from app.tools import ToolRegistry, ToolManager
 """
 
-from app.tools.base import BaseTool, ToolResult
+from app.tools.base_tool import BaseTool, ToolInput, ToolParameter, ToolResult
+from app.tools.tool_manager import ToolManager
+from app.tools.tool_registry import ToolRegistry
 
-__all__ = ["BaseTool", "ToolResult"]
+__all__ = [
+    "BaseTool",
+    "ToolInput",
+    "ToolParameter",
+    "ToolResult",
+    "ToolRegistry",
+    "ToolManager",
+]

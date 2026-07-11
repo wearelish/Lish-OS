@@ -1,13 +1,19 @@
 """Application lifespan manager.
 
-Handles startup and shutdown events for the FastAPI application.
-All resource initialisation (warming connections, etc.) and teardown
-(flushing pools, closing clients) lives here — not in main.py.
+Manages the full startup and shutdown sequence for the FastAPI application,
+including the AI Kernel and all infrastructure connections.
 
-Usage::
+Startup order
+-------------
+1. Logging (configured in main.py before app creation)
+2. Redis connection pool (warmed up)
+3. AI Kernel (initialises RuntimeManager, MemoryManager, ToolManager,
+               EmployeeRegistry, Orchestrator, and registers Ollama)
 
-    from app.kernel.lifespan import lifespan
-    app = FastAPI(lifespan=lifespan, ...)
+Shutdown order (reverse)
+------------------------
+1. AI Kernel (shuts down all subsystems cleanly)
+2. Redis connection pool (closed)
 """
 
 from collections.abc import AsyncIterator
@@ -26,22 +32,20 @@ logger = get_logger(__name__)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Async context manager that owns the full application lifecycle.
 
-    Startup
-    -------
-    - Logs the boot banner with app name, version, and environment.
-    - Warms up the Redis connection pool so the first request is not slow.
-
-    Shutdown
-    --------
-    - Closes the Redis connection pool gracefully.
-    - Future: flush pending task queues, close HTTPX client, etc.
+    Imports ``kernel`` from ``app.kernel`` here (not at module level) to
+    avoid circular imports — ``app.kernel.__init__`` imports from
+    ``app.kernel.application`` which imports this module.
 
     Args:
         app: The FastAPI application instance (injected by FastAPI).
     """
+    # Late import breaks the circular dependency:
+    # lifespan.py ← application.py ← kernel/__init__.py → kernel.py
+    from app.kernel import kernel  # noqa: PLC0415
+
     settings = get_settings()
 
-    # ── Startup ───────────────────────────────────────────────
+    # ── Startup ───────────────────────────────────────────────────────────────
     logger.info(
         "lish os starting",
         app=settings.app_name,
@@ -49,13 +53,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         environment=settings.app_env,
     )
 
-    # Pre-warm the Redis connection so the pool is ready immediately
+    # 1. Warm up Redis
     await get_redis()
     logger.info("redis connection pool ready")
 
-    yield  # Application runs here
+    # 2. Initialise the AI Kernel
+    await kernel.initialize()
+    logger.info("ai kernel ready")
 
-    # ── Shutdown ──────────────────────────────────────────────
-    logger.info("lish os shutting down — closing connections")
+    yield  # ── Application serves requests here ──────────────────────────────
+
+    # ── Shutdown ──────────────────────────────────────────────────────────────
+    logger.info("lish os shutting down")
+
+    # 1. Shut down the AI Kernel (reverse of startup)
+    await kernel.shutdown()
+    logger.info("ai kernel stopped")
+
+    # 2. Close Redis
     await close_redis()
     logger.info("shutdown complete")

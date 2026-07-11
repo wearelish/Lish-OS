@@ -1,18 +1,33 @@
-"""Employees package — AI digital employee definitions and lifecycle (future).
+"""Employees package — AI digital employee framework.
 
-Sprint 2 defines the interface only.  No employees are implemented yet.
-Concrete employee types and their database models will be introduced in
-a future sprint.
+Sub-modules
+-----------
+base_employee.py     BaseEmployee ABC + EmployeeConfig / TaskContext / TaskResult.
+employee_registry.py EmployeeRegistry — maps type names to classes.
+base.py              Sprint 2 BaseEmployee stub (preserved for compat).
 
 Public API::
 
-    from app.employees import BaseEmployee, EmployeeConfig
-
-    class ResearcherEmployee(BaseEmployee):
-        async def execute(self, instruction: str, **ctx) -> str:
-            ...
+    from app.employees import (
+        BaseEmployee, EmployeeConfig, TaskContext, TaskResult,
+        EmployeeRegistry, EmployeeState,
+    )
 """
 
-from app.employees.base import BaseEmployee, EmployeeConfig
+from app.employees.base_employee import (
+    BaseEmployee,
+    EmployeeConfig,
+    EmployeeState,
+    TaskContext,
+    TaskResult,
+)
+from app.employees.employee_registry import EmployeeRegistry
 
-__all__ = ["BaseEmployee", "EmployeeConfig"]
+__all__ = [
+    "BaseEmployee",
+    "EmployeeConfig",
+    "EmployeeState",
+    "TaskContext",
+    "TaskResult",
+    "EmployeeRegistry",
+]

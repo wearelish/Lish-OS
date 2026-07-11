@@ -1,17 +1,40 @@
-"""Runtime package — AI model execution and Ollama integration (future).
+"""Runtime package — inference backend management.
 
-Sprint 2 provides the client interface and request/response types.
-Actual inference calls will be implemented in Sprint 3 when the AI
-runtime integration is built.
+Provides a multi-runtime architecture where different LLM backends
+can be registered and used interchangeably.
+
+Sub-modules
+-----------
+runtime.py         BaseRuntime ABC + request/response dataclasses.
+ollama_runtime.py  OllamaRuntime — httpx-based Ollama implementation.
+runtime_manager.py RuntimeManager — lifecycle + dispatch for all runtimes.
+client.py          Sprint 2 OllamaClient stub (preserved for compat).
 
 Public API::
 
-    from app.runtime import OllamaClient, GenerateRequest, GenerateResponse
-
-    client = OllamaClient()
-    # Sprint 3: response = await client.generate(GenerateRequest(...))
+    from app.runtime import BaseRuntime, RuntimeManager, OllamaRuntime
+    from app.runtime import GenerateRequest, GenerateResponse
+    from app.runtime import ChatRequest, ChatResponse, Message
 """
 
-from app.runtime.client import GenerateRequest, GenerateResponse, OllamaClient
+from app.runtime.ollama_runtime import OllamaRuntime
+from app.runtime.runtime import (
+    BaseRuntime,
+    ChatRequest,
+    ChatResponse,
+    GenerateRequest,
+    GenerateResponse,
+    Message,
+)
+from app.runtime.runtime_manager import RuntimeManager
 
-__all__ = ["GenerateRequest", "GenerateResponse", "OllamaClient"]
+__all__ = [
+    "BaseRuntime",
+    "OllamaRuntime",
+    "RuntimeManager",
+    "Message",
+    "GenerateRequest",
+    "GenerateResponse",
+    "ChatRequest",
+    "ChatResponse",
+]

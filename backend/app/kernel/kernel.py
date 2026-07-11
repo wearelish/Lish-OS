@@ -1,0 +1,369 @@
+"""The Lish OS Kernel — central AI operating system.
+
+The Kernel is the single top-level object that owns and coordinates
+every AI subsystem: runtimes, memory, tools, and employee registry.
+It is constructed once at application startup, held as a process-wide
+singleton, and torn down cleanly on shutdown.
+
+Responsibilities
+----------------
+- Initialise and shut down all subsystems in the correct order.
+- Expose a unified registration API for runtimes, tools, memory
+  providers, and employee types.
+- Own the Orchestrator and thread it through all subsystems.
+- Report aggregate health across all managed components.
+
+Public API
+----------
+    kernel.initialize()                   # start all subsystems
+    kernel.shutdown()                     # stop all subsystems
+    kernel.register_runtime(name, rt)     # add an inference runtime
+    kernel.register_tool(tool)            # add a callable tool
+    kernel.register_memory_provider(n, p) # add a memory backend
+    kernel.register_employee(name, cls)   # add an employee type
+    kernel.health()                       # aggregate health report
+
+Usage::
+
+    from app.kernel.kernel import Kernel
+
+    kernel = Kernel()
+    await kernel.initialize()
+    # ... application runs ...
+    await kernel.shutdown()
+
+The process-wide singleton is created in ``app/kernel/__init__.py``
+and wired into the FastAPI lifespan.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from app.core.config import get_settings
+from app.core.logging import get_logger
+from app.kernel.lifecycle import ComponentState, LifecycleManager
+from app.kernel.orchestrator import Orchestrator
+from app.kernel.registry import ComponentRegistry
+
+if TYPE_CHECKING:
+    from app.employees.base_employee import BaseEmployee
+    from app.employees.employee_registry import EmployeeRegistry
+    from app.memory.memory_manager import MemoryManager
+    from app.memory.memory_provider import BaseMemoryProvider
+    from app.runtime.runtime import BaseRuntime
+    from app.runtime.runtime_manager import RuntimeManager
+    from app.tools.base_tool import BaseTool
+    from app.tools.tool_manager import ToolManager
+
+logger = get_logger(__name__)
+
+
+class Kernel:
+    """The Lish OS AI operating system kernel.
+
+    The Kernel is intentionally constructed without arguments — all
+    configuration is read from the application Settings singleton so
+    the kernel can be instantiated at module load time before the
+    event loop starts.
+
+    Subsystems are lazily imported and constructed inside
+    ``initialize()`` to avoid circular imports at module load.
+    """
+
+    def __init__(self) -> None:
+        self._settings = get_settings()
+        self._lifecycle = LifecycleManager()
+        self._initialized = False
+
+        # Subsystem placeholders — populated by initialize()
+        self._runtime_manager: RuntimeManager | None = None
+        self._memory_manager: MemoryManager | None = None
+        self._tool_manager: ToolManager | None = None
+        self._employee_registry: EmployeeRegistry | None = None
+        self._orchestrator: Orchestrator | None = None
+
+        # Component registries (populated before subsystems are started)
+        self._pending_runtimes: ComponentRegistry[Any] = ComponentRegistry("runtime")
+        self._pending_tools: list[Any] = []
+        self._pending_memory_providers: list[tuple[str, Any]] = []
+        self._pending_employee_types: list[tuple[str, type]] = []
+
+        logger.debug("kernel constructed")
+
+    # ── Lifecycle ─────────────────────────────────────────────────────────────
+
+    async def initialize(self) -> None:
+        """Initialise all kernel subsystems in dependency order.
+
+        Order:
+            1. RuntimeManager  (no dependencies)
+            2. MemoryManager   (no dependencies)
+            3. ToolManager     (no dependencies)
+            4. EmployeeRegistry (depends on runtime + tool names)
+            5. Orchestrator    (wired with all four subsystems)
+            6. Register pending components
+            7. Start default Ollama runtime
+
+        Raises:
+            RuntimeError: If called more than once without a shutdown in between.
+        """
+        if self._initialized:
+            raise RuntimeError("Kernel.initialize() called more than once.")
+
+        logger.info(
+            "kernel initializing",
+            version=self._settings.app_version,
+            environment=self._settings.app_env,
+        )
+
+        # Late imports to avoid circular dependencies at module load time
+        from app.employees.employee_registry import EmployeeRegistry
+        from app.memory.memory_manager import MemoryManager
+        from app.runtime.ollama_runtime import OllamaRuntime
+        from app.runtime.runtime_manager import RuntimeManager
+        from app.tools.tool_manager import ToolManager
+
+        # 1. Runtime manager
+        self._runtime_manager = RuntimeManager()
+        self._lifecycle.register("runtime_manager")
+        await self._lifecycle.transition("runtime_manager", ComponentState.INITIALIZING)
+        await self._runtime_manager.initialize()
+        await self._lifecycle.transition("runtime_manager", ComponentState.RUNNING)
+
+        # 2. Memory manager
+        self._memory_manager = MemoryManager()
+        self._lifecycle.register("memory_manager")
+        await self._lifecycle.transition("memory_manager", ComponentState.INITIALIZING)
+        await self._memory_manager.initialize()
+        await self._lifecycle.transition("memory_manager", ComponentState.RUNNING)
+
+        # 3. Tool manager
+        self._tool_manager = ToolManager()
+        self._lifecycle.register("tool_manager")
+        await self._lifecycle.transition("tool_manager", ComponentState.INITIALIZING)
+        await self._tool_manager.initialize()
+        await self._lifecycle.transition("tool_manager", ComponentState.RUNNING)
+
+        # 4. Employee registry
+        self._employee_registry = EmployeeRegistry()
+        self._lifecycle.register("employee_registry")
+        await self._lifecycle.transition("employee_registry", ComponentState.INITIALIZING)
+        await self._lifecycle.transition("employee_registry", ComponentState.RUNNING)
+
+        # 5. Orchestrator
+        self._orchestrator = Orchestrator(
+            employee_registry=self._employee_registry,
+            runtime_manager=self._runtime_manager,
+            memory_manager=self._memory_manager,
+            tool_manager=self._tool_manager,
+        )
+        self._lifecycle.register("orchestrator")
+        await self._lifecycle.transition("orchestrator", ComponentState.INITIALIZING)
+        await self._lifecycle.transition("orchestrator", ComponentState.RUNNING)
+
+        # 6. Register pending components queued before initialize()
+        for name, rt in self._pending_runtimes.all().items():
+            await self._runtime_manager.register_runtime(name, rt)
+
+        for tool in self._pending_tools:
+            await self._tool_manager.register(tool)
+
+        for name, provider in self._pending_memory_providers:
+            await self._memory_manager.register_provider(name, provider)
+
+        for name, employee_cls in self._pending_employee_types:
+            self._employee_registry.register(name, employee_cls)
+
+        # 7. Register and start the default Ollama runtime
+        ollama_rt = OllamaRuntime(base_url=self._settings.ollama_base_url)
+        await self._runtime_manager.register_runtime("ollama", ollama_rt)
+        await self._runtime_manager.set_default("ollama")
+
+        self._initialized = True
+        logger.info("kernel initialized — all subsystems running")
+
+    async def shutdown(self) -> None:
+        """Shut down all kernel subsystems in reverse initialisation order.
+
+        Safe to call even if ``initialize()`` was never called.
+        """
+        if not self._initialized:
+            logger.debug("kernel shutdown called but was not initialized — no-op")
+            return
+
+        logger.info("kernel shutting down")
+
+        if self._orchestrator is not None:
+            await self._lifecycle.transition("orchestrator", ComponentState.STOPPING)
+            await self._lifecycle.transition("orchestrator", ComponentState.STOPPED)
+
+        if self._employee_registry is not None:
+            await self._lifecycle.transition("employee_registry", ComponentState.STOPPING)
+            await self._lifecycle.transition("employee_registry", ComponentState.STOPPED)
+
+        if self._tool_manager is not None:
+            await self._lifecycle.transition("tool_manager", ComponentState.STOPPING)
+            await self._tool_manager.shutdown()
+            await self._lifecycle.transition("tool_manager", ComponentState.STOPPED)
+
+        if self._memory_manager is not None:
+            await self._lifecycle.transition("memory_manager", ComponentState.STOPPING)
+            await self._memory_manager.shutdown()
+            await self._lifecycle.transition("memory_manager", ComponentState.STOPPED)
+
+        if self._runtime_manager is not None:
+            await self._lifecycle.transition("runtime_manager", ComponentState.STOPPING)
+            await self._runtime_manager.shutdown()
+            await self._lifecycle.transition("runtime_manager", ComponentState.STOPPED)
+
+        self._initialized = False
+        logger.info("kernel shutdown complete")
+
+    # ── Registration API ──────────────────────────────────────────────────────
+
+    async def register_runtime(self, name: str, runtime: "BaseRuntime") -> None:
+        """Register an inference runtime with the Kernel.
+
+        Can be called before or after ``initialize()``.  Runtimes registered
+        before initialization are queued and applied during startup.
+
+        Args:
+            name:    Unique runtime identifier (e.g. ``"ollama"``).
+            runtime: A concrete :class:`BaseRuntime` implementation.
+        """
+        if self._runtime_manager is not None:
+            await self._runtime_manager.register_runtime(name, runtime)
+        else:
+            self._pending_runtimes.register(name, runtime)
+            logger.debug("runtime queued for registration", name=name)
+
+    async def register_tool(self, tool: "BaseTool") -> None:
+        """Register a tool with the Kernel.
+
+        Args:
+            tool: A concrete :class:`BaseTool` implementation.
+        """
+        if self._tool_manager is not None:
+            await self._tool_manager.register(tool)
+        else:
+            self._pending_tools.append(tool)
+            logger.debug("tool queued for registration", name=tool.name)
+
+    async def register_memory_provider(
+        self, name: str, provider: "BaseMemoryProvider"
+    ) -> None:
+        """Register a memory provider with the Kernel.
+
+        Args:
+            name:     Unique provider identifier (e.g. ``"redis"``, ``"postgres"``).
+            provider: A concrete :class:`BaseMemoryProvider` implementation.
+        """
+        if self._memory_manager is not None:
+            await self._memory_manager.register_provider(name, provider)
+        else:
+            self._pending_memory_providers.append((name, provider))
+            logger.debug("memory provider queued for registration", name=name)
+
+    def register_employee(self, name: str, employee_cls: type) -> None:
+        """Register an employee type with the Kernel.
+
+        Args:
+            name:         Unique type identifier (e.g. ``"researcher"``).
+            employee_cls: The :class:`BaseEmployee` subclass to register.
+        """
+        if self._employee_registry is not None:
+            self._employee_registry.register(name, employee_cls)
+        else:
+            self._pending_employee_types.append((name, employee_cls))
+            logger.debug("employee type queued for registration", name=name)
+
+    # ── Health ────────────────────────────────────────────────────────────────
+
+    async def health(self) -> dict[str, Any]:
+        """Return a structured health report for all kernel subsystems.
+
+        Returns:
+            A dictionary with keys:
+            - ``status``:     ``"healthy"`` | ``"degraded"`` | ``"offline"``
+            - ``initialized``: Whether the kernel has been initialized.
+            - ``components``:  Per-subsystem lifecycle state snapshot.
+            - ``runtimes``:    Runtime health from RuntimeManager.
+            - ``tools``:       Registered tool names.
+            - ``memory_providers``: Registered provider names.
+            - ``employee_types``:   Registered employee type names.
+        """
+        if not self._initialized:
+            return {
+                "status": "offline",
+                "initialized": False,
+                "components": {},
+            }
+
+        component_states = self._lifecycle.snapshot()
+        all_running = self._lifecycle.all_running()
+
+        runtime_health = (
+            await self._runtime_manager.health()
+            if self._runtime_manager else {}
+        )
+        tool_names = (
+            self._tool_manager.list_tools()
+            if self._tool_manager else []
+        )
+        memory_provider_names = (
+            self._memory_manager.list_providers()
+            if self._memory_manager else []
+        )
+        employee_type_names = (
+            self._employee_registry.list_types()
+            if self._employee_registry else []
+        )
+
+        return {
+            "status": "healthy" if all_running else "degraded",
+            "initialized": self._initialized,
+            "components": component_states,
+            "runtimes": runtime_health,
+            "tools": tool_names,
+            "memory_providers": memory_provider_names,
+            "employee_types": employee_type_names,
+        }
+
+    # ── Accessors ─────────────────────────────────────────────────────────────
+
+    @property
+    def orchestrator(self) -> Orchestrator | None:
+        """The Orchestrator instance, or ``None`` if not yet initialized."""
+        return self._orchestrator
+
+    @property
+    def runtime_manager(self) -> "RuntimeManager | None":
+        """The RuntimeManager, or ``None`` if not yet initialized."""
+        return self._runtime_manager
+
+    @property
+    def memory_manager(self) -> "MemoryManager | None":
+        """The MemoryManager, or ``None`` if not yet initialized."""
+        return self._memory_manager
+
+    @property
+    def tool_manager(self) -> "ToolManager | None":
+        """The ToolManager, or ``None`` if not yet initialized."""
+        return self._tool_manager
+
+    @property
+    def employee_registry(self) -> "EmployeeRegistry | None":
+        """The EmployeeRegistry, or ``None`` if not yet initialized."""
+        return self._employee_registry
+
+    @property
+    def is_initialized(self) -> bool:
+        """``True`` if the Kernel has been successfully initialized."""
+        return self._initialized
+
+    def __repr__(self) -> str:
+        return (
+            f"<Kernel initialized={self._initialized} "
+            f"env={self._settings.app_env!r}>"
+        )
