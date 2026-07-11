@@ -1,6 +1,11 @@
-"""Tests for the /api/v1/health endpoint."""
+"""Tests for the health check endpoint — GET /api/v1/health.
 
-from unittest.mock import AsyncMock, patch
+Uses httpx's ASGITransport to call the live FastAPI app in-process
+without spinning up a real server.  The database and Redis dependencies
+are mocked so the tests run without any external services.
+"""
+
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -13,16 +18,48 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-@pytest.mark.anyio
-async def test_health_returns_200() -> None:
-    mock_db = AsyncMock()
-    mock_db.execute = AsyncMock()
-    mock_redis = AsyncMock()
-    mock_redis.ping = AsyncMock()
+# ── Helpers ───────────────────────────────────────────────────────────────────
 
-    with (
-        patch("app.api.v1.health.get_db", return_value=mock_db),
-        patch("app.api.v1.health.get_redis", return_value=mock_redis),
+def _make_healthy_service() -> MagicMock:
+    """Return a mock HealthService whose check() resolves to a healthy response."""
+    from app.schemas.health import HealthResponseSchema, ServiceHealthSchema
+
+    mock_service = MagicMock()
+    mock_service.check = AsyncMock(
+        return_value=HealthResponseSchema(
+            status="healthy",
+            version="0.1.0",
+            environment="development",
+            services=ServiceHealthSchema(database="healthy", cache="healthy"),
+        )
+    )
+    return mock_service
+
+
+def _make_degraded_service() -> MagicMock:
+    """Return a mock HealthService whose check() resolves to a degraded response."""
+    from app.schemas.health import HealthResponseSchema, ServiceHealthSchema
+
+    mock_service = MagicMock()
+    mock_service.check = AsyncMock(
+        return_value=HealthResponseSchema(
+            status="degraded",
+            version="0.1.0",
+            environment="development",
+            services=ServiceHealthSchema(database="unhealthy", cache="healthy"),
+        )
+    )
+    return mock_service
+
+
+# ── Tests ─────────────────────────────────────────────────────────────────────
+
+@pytest.mark.anyio
+async def test_health_returns_200_when_healthy() -> None:
+    """GET /api/v1/health returns 200 when all services are healthy."""
+    with patch(
+        "app.api.v1.health._get_health_service",
+        return_value=_make_healthy_service(),
     ):
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
@@ -31,6 +68,49 @@ async def test_health_returns_200() -> None:
 
     assert response.status_code == 200
     data = response.json()
-    assert "status" in data
-    assert "version" in data
+    assert data["status"] == "healthy"
+    assert data["version"] == "0.1.0"
     assert "services" in data
+    assert data["services"]["database"] == "healthy"
+    assert data["services"]["cache"] == "healthy"
+
+
+@pytest.mark.anyio
+async def test_health_returns_200_when_degraded() -> None:
+    """GET /api/v1/health returns 200 even when status is degraded.
+
+    HTTP 200 is correct here — the endpoint itself succeeded; the body
+    communicates the degraded state.  Callers should inspect ``status``.
+    """
+    with patch(
+        "app.api.v1.health._get_health_service",
+        return_value=_make_degraded_service(),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.get("/api/v1/health")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "degraded"
+    assert data["services"]["database"] == "unhealthy"
+
+
+@pytest.mark.anyio
+async def test_health_response_has_required_fields() -> None:
+    """Health response always contains status, version, environment, services."""
+    with patch(
+        "app.api.v1.health._get_health_service",
+        return_value=_make_healthy_service(),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.get("/api/v1/health")
+
+    data = response.json()
+    for field in ("status", "version", "environment", "services"):
+        assert field in data, f"Missing required field: {field}"
+    for svc in ("database", "cache"):
+        assert svc in data["services"], f"Missing service field: {svc}"

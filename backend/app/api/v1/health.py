@@ -1,70 +1,69 @@
-"""Health check endpoint — /api/v1/health"""
+"""Health check endpoint — GET /api/v1/health
 
-from typing import Annotated, Any
+Thin API layer: validates the request, constructs dependencies, delegates
+all logic to ``HealthService``, and returns the typed response.
+
+The endpoint is intentionally free of database queries and business rules —
+those live in the service and repository layers respectively.
+"""
+
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from redis.asyncio import Redis
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import get_redis
-from app.core.config import Settings, get_settings
 from app.core.database import get_db
-from app.core.logging import get_logger
+from app.repositories.health import HealthRepository
+from app.schemas.health import HealthResponseSchema
+from app.services.health import HealthService
 
-logger = get_logger(__name__)
 router = APIRouter()
 
 
-async def _check_database(db: AsyncSession) -> str:
-    try:
-        await db.execute(text("SELECT 1"))
-        return "healthy"
-    except Exception as exc:
-        logger.warning("database health check failed", error=str(exc))
-        return "unhealthy"
+def _get_health_service(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    redis: Annotated[Redis, Depends(get_redis)],
+) -> HealthService:
+    """FastAPI dependency that constructs a ``HealthService`` for the request.
 
+    Wires the repository with the injected DB session and Redis client,
+    then injects the repository into the service.  This keeps the service
+    constructor clean and makes unit-testing trivial (just mock the repo).
 
-async def _check_cache(redis: Redis) -> str:
-    try:
-        await redis.ping()
-        return "healthy"
-    except Exception as exc:
-        logger.warning("cache health check failed", error=str(exc))
-        return "unhealthy"
+    Args:
+        db:    The per-request async database session.
+        redis: The shared async Redis client.
+
+    Returns:
+        A ready-to-use ``HealthService`` instance.
+    """
+    repo = HealthRepository(db=db, redis=redis)
+    return HealthService(repo=repo)
 
 
 @router.get(
     "/health",
+    response_model=HealthResponseSchema,
     summary="Health check",
-    response_description="Current health status of the API and its dependencies",
+    response_description="Current health status of the API and its dependencies.",
     tags=["system"],
 )
 async def health_check(
-    db: Annotated[AsyncSession, Depends(get_db)],
-    redis: Annotated[Redis, Depends(get_redis)],
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> dict[str, Any]:
-    """Return the health status of the API and its service dependencies."""
+    service: Annotated[HealthService, Depends(_get_health_service)],
+) -> HealthResponseSchema:
+    """Return the liveness and readiness status of the Lish OS API.
 
-    db_status = await _check_database(db)
-    cache_status = await _check_cache(redis)
+    Probes PostgreSQL and Redis connectivity and returns a structured
+    JSON report.  The overall ``status`` field is:
 
-    overall = (
-        "healthy"
-        if db_status == "healthy" and cache_status == "healthy"
-        else "degraded"
-    )
+    - ``"healthy"``  — all dependencies are reachable.
+    - ``"degraded"`` — one or more dependencies are unreachable.
 
-    response: dict[str, Any] = {
-        "status": overall,
-        "version": settings.app_version,
-        "environment": settings.app_env,
-        "services": {
-            "database": db_status,
-            "cache": cache_status,
-        },
-    }
-
-    logger.info("health check", **response)
-    return response
+    This endpoint is used by:
+    - Docker health checks (``HEALTHCHECK`` in the backend Dockerfile).
+    - Nginx upstream health monitoring.
+    - Monitoring / alerting pipelines.
+    """
+    return await service.check()
