@@ -8,6 +8,8 @@ employee_registry.py EmployeeRegistry — type registry + instance registry + di
 employee_manager.py  EmployeeManager  — application-level lifecycle manager.
 task.py              TaskStatus, TaskPriority, EmployeeTask, ExecutionPlan.
 planner.py           TaskPlanner — rule-based goal decomposition.
+dispatcher.py        TaskDispatcher, DispatchResult, DispatchSummary,
+                     DispatchStatus, DispatchError.
 types/               Specialized employee type implementations:
                        ceo, developer, designer, researcher, marketing.
 base.py              Sprint 2 BaseEmployee stub (preserved for compat).
@@ -20,6 +22,7 @@ Public API::
         employee_type,
         TaskStatus, TaskPriority, EmployeeTask, ExecutionPlan,
         TaskPlanner,
+        TaskDispatcher, DispatchResult, DispatchSummary, DispatchStatus, DispatchError,
     )
 """
 
@@ -32,6 +35,13 @@ from app.employees.base_employee import (
     TaskContext,
     TaskResult,
     employee_type,
+)
+from app.employees.dispatcher import (
+    DispatchError,
+    DispatchResult,
+    DispatchStatus,
+    DispatchSummary,
+    TaskDispatcher,
 )
 from app.employees.employee_manager import EmployeeManager
 from app.employees.employee_registry import EmployeeRegistry
@@ -61,4 +71,10 @@ __all__ = [
     "TaskPlanner",
     "TaskPriority",
     "TaskStatus",
+    # Dispatch
+    "DispatchError",
+    "DispatchResult",
+    "DispatchStatus",
+    "DispatchSummary",
+    "TaskDispatcher",
 ]
