@@ -6,6 +6,8 @@ base_employee.py     BaseEmployee ABC + EmployeeConfig / TaskContext / TaskResul
                      + EmployeeCapability + EmployeeMetadata + @employee_type decorator.
 employee_registry.py EmployeeRegistry — type registry + instance registry + discovery.
 employee_manager.py  EmployeeManager  — application-level lifecycle manager.
+task.py              TaskStatus, TaskPriority, EmployeeTask, ExecutionPlan.
+planner.py           TaskPlanner — rule-based goal decomposition.
 types/               Specialized employee type implementations:
                        ceo, developer, designer, researcher, marketing.
 base.py              Sprint 2 BaseEmployee stub (preserved for compat).
@@ -16,14 +18,9 @@ Public API::
         BaseEmployee, EmployeeConfig, EmployeeCapability, EmployeeMetadata,
         TaskContext, TaskResult, EmployeeRegistry, EmployeeManager, EmployeeState,
         employee_type,
+        TaskStatus, TaskPriority, EmployeeTask, ExecutionPlan,
+        TaskPlanner,
     )
-
-    # Specialized types (also auto-discovered at kernel init):
-    from app.employees.types.ceo import CEOEmployee
-    from app.employees.types.developer import DeveloperEmployee
-    from app.employees.types.designer import DesignerEmployee
-    from app.employees.types.researcher import ResearcherEmployee
-    from app.employees.types.marketing import MarketingEmployee
 """
 
 from app.employees.base_employee import (
@@ -38,8 +35,16 @@ from app.employees.base_employee import (
 )
 from app.employees.employee_manager import EmployeeManager
 from app.employees.employee_registry import EmployeeRegistry
+from app.employees.planner import TaskPlanner
+from app.employees.task import (
+    EmployeeTask,
+    ExecutionPlan,
+    TaskPriority,
+    TaskStatus,
+)
 
 __all__ = [
+    # Base framework
     "BaseEmployee",
     "EmployeeCapability",
     "EmployeeConfig",
@@ -50,4 +55,10 @@ __all__ = [
     "TaskContext",
     "TaskResult",
     "employee_type",
+    # Task planning
+    "EmployeeTask",
+    "ExecutionPlan",
+    "TaskPlanner",
+    "TaskPriority",
+    "TaskStatus",
 ]
