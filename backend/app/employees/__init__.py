@@ -2,32 +2,43 @@
 
 Sub-modules
 -----------
-base_employee.py     BaseEmployee ABC + EmployeeConfig / TaskContext / TaskResult.
-employee_registry.py EmployeeRegistry — maps type names to classes.
+base_employee.py     BaseEmployee ABC + EmployeeConfig / TaskContext / TaskResult
+                     + EmployeeCapability + EmployeeMetadata + @employee_type decorator.
+employee_registry.py EmployeeRegistry — type registry + instance registry + discovery.
+employee_manager.py  EmployeeManager  — application-level lifecycle manager.
 base.py              Sprint 2 BaseEmployee stub (preserved for compat).
 
 Public API::
 
     from app.employees import (
-        BaseEmployee, EmployeeConfig, TaskContext, TaskResult,
-        EmployeeRegistry, EmployeeState,
+        BaseEmployee, EmployeeConfig, EmployeeCapability, EmployeeMetadata,
+        TaskContext, TaskResult, EmployeeRegistry, EmployeeManager, EmployeeState,
+        employee_type,
     )
 """
 
 from app.employees.base_employee import (
     BaseEmployee,
+    EmployeeCapability,
     EmployeeConfig,
+    EmployeeMetadata,
     EmployeeState,
     TaskContext,
     TaskResult,
+    employee_type,
 )
+from app.employees.employee_manager import EmployeeManager
 from app.employees.employee_registry import EmployeeRegistry
 
 __all__ = [
     "BaseEmployee",
+    "EmployeeCapability",
     "EmployeeConfig",
+    "EmployeeManager",
+    "EmployeeMetadata",
+    "EmployeeRegistry",
     "EmployeeState",
     "TaskContext",
     "TaskResult",
-    "EmployeeRegistry",
+    "employee_type",
 ]

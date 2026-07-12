@@ -3,13 +3,20 @@
 Uses httpx's ASGITransport to call the live FastAPI app in-process
 without spinning up a real server.  The database and Redis dependencies
 are mocked so the tests run without any external services.
+
+FastAPI resolves ``Depends(_get_health_service)`` using the function
+object captured at router-registration time, so ``unittest.mock.patch``
+on the module-level name has no effect.  We use ``app.dependency_overrides``
+instead, which is the standard FastAPI mechanism for replacing dependencies
+in tests.
 """
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.api.v1.health import _get_health_service
 from app.main import app
 
 
@@ -57,14 +64,15 @@ def _make_degraded_service() -> MagicMock:
 @pytest.mark.anyio
 async def test_health_returns_200_when_healthy() -> None:
     """GET /api/v1/health returns 200 when all services are healthy."""
-    with patch(
-        "app.api.v1.health._get_health_service",
-        return_value=_make_healthy_service(),
-    ):
+    mock_service = _make_healthy_service()
+    app.dependency_overrides[_get_health_service] = lambda: mock_service
+    try:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             response = await client.get("/api/v1/health")
+    finally:
+        app.dependency_overrides.pop(_get_health_service, None)
 
     assert response.status_code == 200
     data = response.json()
@@ -82,14 +90,15 @@ async def test_health_returns_200_when_degraded() -> None:
     HTTP 200 is correct here — the endpoint itself succeeded; the body
     communicates the degraded state.  Callers should inspect ``status``.
     """
-    with patch(
-        "app.api.v1.health._get_health_service",
-        return_value=_make_degraded_service(),
-    ):
+    mock_service = _make_degraded_service()
+    app.dependency_overrides[_get_health_service] = lambda: mock_service
+    try:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             response = await client.get("/api/v1/health")
+    finally:
+        app.dependency_overrides.pop(_get_health_service, None)
 
     assert response.status_code == 200
     data = response.json()
@@ -100,14 +109,15 @@ async def test_health_returns_200_when_degraded() -> None:
 @pytest.mark.anyio
 async def test_health_response_has_required_fields() -> None:
     """Health response always contains status, version, environment, services."""
-    with patch(
-        "app.api.v1.health._get_health_service",
-        return_value=_make_healthy_service(),
-    ):
+    mock_service = _make_healthy_service()
+    app.dependency_overrides[_get_health_service] = lambda: mock_service
+    try:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             response = await client.get("/api/v1/health")
+    finally:
+        app.dependency_overrides.pop(_get_health_service, None)
 
     data = response.json()
     for field in ("status", "version", "environment", "services"):

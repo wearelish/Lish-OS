@@ -2,32 +2,31 @@
 
 Supersedes the Sprint 2 stub (``app/employees/base.py``) with:
 
-- Full lifecycle (IDLE → WORKING → IDLE / ERROR).
+- Full lifecycle: UNINITIALIZED → IDLE → WORKING → IDLE / ERROR / SHUTDOWN.
+- Lifecycle methods: initialize(), start(), stop(), execute() / run().
 - Dependency injection for runtime, memory, tools, and prompts.
+- Structured :class:`EmployeeMetadata`, :class:`EmployeeCapability`.
 - Structured :class:`TaskContext` and :class:`TaskResult`.
 - Pre/post-execution hooks for subclass customisation.
-
-Sprint 3: interface and data models only.
-Sprint 4: concrete employee types wire runtime calls to ``_execute()``.
+- Auto-registration decorator :func:`employee_type`.
 
 Usage::
 
+    @employee_type("researcher")
     class ResearcherEmployee(BaseEmployee):
-        employee_type = "researcher"
-        default_model  = "llama3:8b"
+        description  = "Researches topics using available tools."
+        default_model = "llama3:8b"
+        capabilities  = [
+            EmployeeCapability(name="web_search", description="Search the web"),
+        ]
+
+        async def initialize(self) -> None:
+            await super().initialize()
+            # custom init work
 
         async def _execute(self, ctx: TaskContext) -> TaskResult:
             # Build prompt, call runtime, return result
             ...
-
-    employee = ResearcherEmployee(
-        config=EmployeeConfig(id="e-1", name="Alice", role="researcher"),
-        runtime=kernel.runtime_manager,
-        memory=kernel.memory_manager,
-        tools=kernel.tool_manager,
-        prompts=kernel.prompt_manager,   # future
-    )
-    result = await employee.run("Summarise the latest AI papers.")
 """
 
 from __future__ import annotations
@@ -54,12 +53,97 @@ logger = get_logger(__name__)
 
 
 class EmployeeState(Enum):
-    """Lifecycle state of an employee instance."""
+    """Full lifecycle state of an employee instance.
 
-    IDLE = auto()
-    WORKING = auto()
-    ERROR = auto()
-    SHUTDOWN = auto()
+    Transitions:
+        UNINITIALIZED → IDLE        (via initialize() + start())
+        IDLE          → WORKING     (via run())
+        WORKING       → IDLE        (task completed)
+        WORKING       → ERROR       (task raised unhandled exception)
+        ERROR         → IDLE        (via start() to recover)
+        IDLE | ERROR  → SHUTDOWN    (via stop())
+        SHUTDOWN      → IDLE        (via start() to restart)
+    """
+
+    UNINITIALIZED = auto()   # Constructed but initialize() not yet called
+    IDLE = auto()            # Ready to accept tasks
+    WORKING = auto()         # Currently executing a task
+    ERROR = auto()           # Last task failed; recovery possible
+    SHUTDOWN = auto()        # stop() has been called
+
+
+@dataclass
+class EmployeeCapability:
+    """Describes a single capability exposed by an employee.
+
+    Attributes:
+        name:        Machine-readable capability identifier.
+        description: Human-readable description.
+        tool_names:  Optional list of tool names this capability requires.
+        metadata:    Arbitrary extra metadata.
+    """
+
+    name: str
+    description: str = ""
+    tool_names: list[str] = field(default_factory=list)
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "description": self.description,
+            "tool_names": self.tool_names,
+            "metadata": self.metadata,
+        }
+
+
+@dataclass
+class EmployeeMetadata:
+    """Runtime metadata snapshot for an employee instance.
+
+    Attributes:
+        employee_id:   Instance UUID.
+        employee_type: Type identifier (e.g. ``"researcher"``).
+        name:          Display name.
+        role:          Role description.
+        model:         Ollama model tag.
+        state:         Current lifecycle state.
+        description:   Employee type description.
+        capabilities:  Declared capabilities.
+        tasks_run:     Total tasks executed since initialize().
+        tasks_failed:  Total failed tasks since initialize().
+        created_at:    When this instance was constructed.
+        started_at:    When start() was last called (None if never started).
+    """
+
+    employee_id: str
+    employee_type: str
+    name: str
+    role: str
+    model: str
+    state: str
+    description: str
+    capabilities: list[dict[str, Any]]
+    tasks_run: int
+    tasks_failed: int
+    created_at: datetime
+    started_at: datetime | None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "employee_id": self.employee_id,
+            "employee_type": self.employee_type,
+            "name": self.name,
+            "role": self.role,
+            "model": self.model,
+            "state": self.state,
+            "description": self.description,
+            "capabilities": self.capabilities,
+            "tasks_run": self.tasks_run,
+            "tasks_failed": self.tasks_failed,
+            "created_at": self.created_at.isoformat(),
+            "started_at": self.started_at.isoformat() if self.started_at else None,
+        }
 
 
 @dataclass
@@ -144,28 +228,76 @@ class TaskResult:
         return cls(task_id=task_id, success=False, error=error, metadata=metadata)
 
 
+# ── Auto-registration decorator ───────────────────────────────────────────────
+
+
+def employee_type(type_name: str) -> Any:
+    """Class decorator that marks a BaseEmployee subclass for auto-registration.
+
+    Sets ``cls.employee_type = type_name`` and adds the class to the
+    global discovery set so :meth:`EmployeeRegistry.discover` can find it
+    without manual ``register()`` calls.
+
+    Usage::
+
+        @employee_type("researcher")
+        class ResearcherEmployee(BaseEmployee):
+            ...
+
+    Args:
+        type_name: Unique type identifier (e.g. ``"researcher"``).
+
+    Returns:
+        A class decorator.
+    """
+    def decorator(cls: type) -> type:
+        cls.employee_type = type_name
+        # Register in the global discovery set
+        _EMPLOYEE_REGISTRY_DISCOVERY.add(cls)
+        logger.debug(
+            "employee type marked for auto-registration",
+            type=type_name,
+            cls=cls.__name__,
+        )
+        return cls
+    return decorator
+
+
+# Global set populated by @employee_type decorator — used by EmployeeRegistry.discover()
+_EMPLOYEE_REGISTRY_DISCOVERY: set[type] = set()
+
+
 # ── Abstract base ─────────────────────────────────────────────────────────────
 
 
 class BaseEmployee(ABC):
     """Abstract base class for all AI digital employees.
 
-    Each concrete employee type implements ``_execute()`` which receives
-    a fully resolved :class:`TaskContext` and returns a :class:`TaskResult`.
-
-    All other concerns (lifecycle, logging, error handling, dependency
-    injection) are handled by the base class.
+    Lifecycle
+    ---------
+    1. Construction  — ``__init__()`` sets config and injects deps.
+                       State: UNINITIALIZED.
+    2. ``initialize()`` — one-time setup (load prompts, warm up connections).
+                       State: IDLE after.
+    3. ``start()``   — mark the employee as active and ready.
+                       State: IDLE (re-confirms readiness; recovers from ERROR).
+    4. ``run()``     — execute a task (calls ``_execute()`` internally).
+                       State: WORKING during, IDLE/ERROR after.
+    5. ``stop()``    — graceful shutdown.
+                       State: SHUTDOWN after.
 
     Class attributes
     ----------------
     employee_type:  Unique type identifier for registry lookup.
     default_model:  Default Ollama model tag for this employee type.
     description:    Human-readable description of this employee's role.
+    capabilities:   List of :class:`EmployeeCapability` this employee exposes.
     """
 
     employee_type: str = ""
     default_model: str = "llama3:8b"
     description: str = ""
+    capabilities: list[EmployeeCapability] = []
 
     def __init__(
         self,
@@ -181,12 +313,138 @@ class BaseEmployee(ABC):
         self._memory = memory
         self._tools = tools
         self._prompts = prompts
-        self._state = EmployeeState.IDLE
+        self._state = EmployeeState.UNINITIALIZED
+        self._tasks_run: int = 0
+        self._tasks_failed: int = 0
+        self._created_at: datetime = datetime.now(timezone.utc)
+        self._started_at: datetime | None = None
         self._logger = get_logger(
             f"{self.__class__.__module__}.{self.__class__.__name__}"
         )
 
-    # ── Public API ────────────────────────────────────────────────────────────
+    # ── Lifecycle ─────────────────────────────────────────────────────────────
+
+    async def initialize(self) -> None:
+        """One-time initialisation for this employee instance.
+
+        Performs any setup that requires async I/O (e.g. loading prompts,
+        verifying tool availability).  Transitions state to IDLE on success.
+
+        Override this method to add employee-specific initialisation.
+        Always call ``await super().initialize()`` at the start.
+
+        Raises:
+            RuntimeError: If called when state is not UNINITIALIZED.
+        """
+        if self._state not in (EmployeeState.UNINITIALIZED, EmployeeState.SHUTDOWN):
+            raise RuntimeError(
+                f"initialize() called on employee in state {self._state.name}. "
+                "Only UNINITIALIZED or SHUTDOWN employees can be initialized."
+            )
+        self._logger.info(
+            "employee initializing",
+            employee=self.config.name,
+            type=self.employee_type,
+            id=self.config.id,
+        )
+        self._state = EmployeeState.IDLE
+        self._logger.info(
+            "employee initialized",
+            employee=self.config.name,
+            type=self.employee_type,
+        )
+
+    async def start(self) -> None:
+        """Start (or restart) the employee, making it ready to accept tasks.
+
+        Can recover an employee from ERROR state back to IDLE.
+        Transitions state to IDLE.
+
+        Override to add employee-specific startup logic.
+        Always call ``await super().start()`` at the start.
+
+        Raises:
+            RuntimeError: If initialize() has not been called first.
+        """
+        if self._state == EmployeeState.UNINITIALIZED:
+            raise RuntimeError(
+                "start() called before initialize(). "
+                "Call initialize() first."
+            )
+        if self._state == EmployeeState.WORKING:
+            raise RuntimeError(
+                "start() called while employee is WORKING. "
+                "Wait for the current task to complete."
+            )
+        self._logger.info(
+            "employee starting",
+            employee=self.config.name,
+            type=self.employee_type,
+            from_state=self._state.name,
+        )
+        self._state = EmployeeState.IDLE
+        self._started_at = datetime.now(timezone.utc)
+        self._logger.info(
+            "employee started",
+            employee=self.config.name,
+            type=self.employee_type,
+        )
+
+    async def stop(self) -> None:
+        """Gracefully shut down the employee.
+
+        Transitions state to SHUTDOWN.  A stopped employee can be
+        restarted by calling ``initialize()`` followed by ``start()``.
+
+        Override to add employee-specific cleanup (flush buffers, close
+        connections).  Always call ``await super().stop()`` at the end.
+        """
+        self._logger.info(
+            "employee stopping",
+            employee=self.config.name,
+            type=self.employee_type,
+            state=self._state.name,
+        )
+        self._state = EmployeeState.SHUTDOWN
+        self._logger.info(
+            "employee stopped",
+            employee=self.config.name,
+            type=self.employee_type,
+        )
+
+    # ── Public execution API ──────────────────────────────────────────────────
+
+    async def execute(
+        self,
+        instruction: str,
+        *,
+        session_id: str | None = None,
+        tools_allowed: list[str] | None = None,
+        history: list[dict[str, str]] | None = None,
+        **metadata: Any,
+    ) -> TaskResult:
+        """Execute a task — primary public API.
+
+        Alias for :meth:`run` with identical semantics.  Provided so
+        callers can choose the name that reads most naturally.
+
+        Args:
+            instruction:   Natural language task description.
+            session_id:    Optional session ID for memory continuity.
+            tools_allowed: Names of tools available for this task.
+            history:       Prior conversation turns.
+            **metadata:    Caller-supplied metadata.
+
+        Returns:
+            A :class:`TaskResult`.
+        """
+        return await self.run(
+            instruction,
+            session_id=session_id,
+            tools_allowed=tools_allowed,
+            history=history,
+            **metadata,
+        )
 
     async def run(
         self,
@@ -202,6 +460,9 @@ class BaseEmployee(ABC):
         Manages lifecycle state, calls pre/post hooks, delegates to
         ``_execute()``, and handles any unhandled exceptions.
 
+        The employee must be in IDLE state before calling run().
+        If UNINITIALIZED, initialize() + start() are called automatically.
+
         Args:
             instruction:   Natural language task description.
             session_id:    Optional session ID for memory continuity.
@@ -212,6 +473,20 @@ class BaseEmployee(ABC):
         Returns:
             A :class:`TaskResult`.
         """
+        # Auto-initialize if needed
+        if self._state == EmployeeState.UNINITIALIZED:
+            await self.initialize()
+            await self.start()
+        elif self._state == EmployeeState.SHUTDOWN:
+            raise RuntimeError(
+                f"Cannot run task on a SHUTDOWN employee '{self.config.name}'. "
+                "Call start() to restart."
+            )
+        elif self._state == EmployeeState.WORKING:
+            raise RuntimeError(
+                f"Employee '{self.config.name}' is already WORKING on another task."
+            )
+
         ctx = TaskContext(
             instruction=instruction,
             session_id=session_id or str(uuid.uuid4()),
@@ -228,14 +503,22 @@ class BaseEmployee(ABC):
             session_id=ctx.session_id,
         )
 
+        import time
+        start_ns = time.monotonic_ns()
         self._state = EmployeeState.WORKING
         try:
             await self._before_execute(ctx)
             result = await self._execute(ctx)
+            elapsed_ms = (time.monotonic_ns() - start_ns) / 1_000_000
+            result.duration_ms = elapsed_ms
             await self._after_execute(ctx, result)
             self._state = EmployeeState.IDLE
+            self._tasks_run += 1
         except Exception as exc:
+            elapsed_ms = (time.monotonic_ns() - start_ns) / 1_000_000
             self._state = EmployeeState.ERROR
+            self._tasks_run += 1
+            self._tasks_failed += 1
             self._logger.error(
                 "employee task failed",
                 employee=self.config.name,
@@ -243,7 +526,9 @@ class BaseEmployee(ABC):
                 error=str(exc),
                 exc_info=True,
             )
-            result = TaskResult.failure(task_id=ctx.task_id, error=str(exc))
+            result = TaskResult.failure(
+                task_id=ctx.task_id, error=str(exc), duration_ms=elapsed_ms
+            )
 
         self._logger.info(
             "employee task completed",
@@ -253,14 +538,6 @@ class BaseEmployee(ABC):
             duration_ms=round(result.duration_ms, 1),
         )
         return result
-
-    async def shutdown(self) -> None:
-        """Gracefully shut down the employee.
-
-        Override to add cleanup (flush pending tasks, close connections).
-        """
-        self._state = EmployeeState.SHUTDOWN
-        self._logger.info("employee shut down", employee=self.config.name)
 
     # ── Abstract core ─────────────────────────────────────────────────────────
 
@@ -304,6 +581,38 @@ class BaseEmployee(ABC):
         """``True`` if the employee is ready to accept a new task."""
         return self._state == EmployeeState.IDLE
 
+    @property
+    def is_working(self) -> bool:
+        """``True`` if the employee is currently executing a task."""
+        return self._state == EmployeeState.WORKING
+
+    @property
+    def tasks_run(self) -> int:
+        """Total number of tasks executed (success + failure) since initialize()."""
+        return self._tasks_run
+
+    @property
+    def tasks_failed(self) -> int:
+        """Total number of failed tasks since initialize()."""
+        return self._tasks_failed
+
+    def get_metadata(self) -> EmployeeMetadata:
+        """Return a full metadata snapshot for this employee instance."""
+        return EmployeeMetadata(
+            employee_id=self.config.id,
+            employee_type=self.employee_type,
+            name=self.config.name,
+            role=self.config.role,
+            model=self.config.model,
+            state=self._state.name,
+            description=self.description,
+            capabilities=[c.to_dict() for c in self.capabilities],
+            tasks_run=self._tasks_run,
+            tasks_failed=self._tasks_failed,
+            created_at=self._created_at,
+            started_at=self._started_at,
+        )
+
     def to_dict(self) -> dict[str, Any]:
         """Return a serialisable summary of this employee."""
         return {
@@ -313,6 +622,12 @@ class BaseEmployee(ABC):
             "type": self.employee_type,
             "model": self.config.model,
             "state": self._state.name,
+            "description": self.description,
+            "capabilities": [c.to_dict() for c in self.capabilities],
+            "tasks_run": self._tasks_run,
+            "tasks_failed": self._tasks_failed,
+            "created_at": self._created_at.isoformat(),
+            "started_at": self._started_at.isoformat() if self._started_at else None,
         }
 
     def __repr__(self) -> str:

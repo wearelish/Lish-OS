@@ -53,6 +53,7 @@ from typing import TYPE_CHECKING, Any
 from app.core.logging import get_logger
 
 if TYPE_CHECKING:
+    from app.employees.employee_manager import EmployeeManager
     from app.employees.employee_registry import EmployeeRegistry
     from app.memory.memory_manager import MemoryManager
     from app.runtime.runtime_manager import RuntimeManager
@@ -167,11 +168,13 @@ class Orchestrator:
     def __init__(
         self,
         employee_registry: "EmployeeRegistry | None" = None,
+        employee_manager: "EmployeeManager | None" = None,
         runtime_manager: "RuntimeManager | None" = None,
         memory_manager: "MemoryManager | None" = None,
         tool_manager: "ToolManager | None" = None,
     ) -> None:
         self._employee_registry = employee_registry
+        self._employee_manager = employee_manager
         self._runtime_manager = runtime_manager
         self._memory_manager = memory_manager
         self._tool_manager = tool_manager
@@ -182,6 +185,10 @@ class Orchestrator:
     def set_employee_registry(self, registry: "EmployeeRegistry") -> None:
         """Inject the employee registry (called by Kernel during init)."""
         self._employee_registry = registry
+
+    def set_employee_manager(self, manager: "EmployeeManager") -> None:
+        """Inject the employee manager (called by Kernel during init)."""
+        self._employee_manager = manager
 
     def set_runtime_manager(self, manager: "RuntimeManager") -> None:
         """Inject the runtime manager (called by Kernel during init)."""
@@ -200,8 +207,11 @@ class Orchestrator:
     async def submit(self, instruction: Instruction) -> ExecutionResult:
         """Submit an instruction for execution.
 
-        Sprint 3: returns a NOT_IMPLEMENTED placeholder result.
-        Sprint 4+: routes to the resolved employee and returns real output.
+        Routing strategy:
+        1. Resolve employee type (from instruction or registry default).
+        2. Look for an idle existing instance of that type.
+        3. If none exists, spawn a temporary instance.
+        4. Execute the task and return the result.
 
         Args:
             instruction: The task to execute.
@@ -221,20 +231,122 @@ class Orchestrator:
 
         self._active_tasks[instruction.id] = TaskStatus.PENDING
 
-        # Sprint 3 stub — real routing implemented in Sprint 4
-        result = ExecutionResult(
-            instruction_id=instruction.id,
-            status=TaskStatus.FAILED,
-            error=(
-                "Orchestrator.submit() is not yet implemented. "
-                "Employee execution will be wired in Sprint 4."
-            ),
-        )
+        # ── Resolve employee type ─────────────────────────────────────────────
+        assert self._employee_registry is not None
+        assert self._employee_manager is not None
+
+        employee_type = instruction.employee_type
+        if employee_type is None:
+            available = self._employee_registry.list_types()
+            if not available:
+                result = ExecutionResult(
+                    instruction_id=instruction.id,
+                    status=TaskStatus.FAILED,
+                    error="No employee types are registered.",
+                )
+                self._active_tasks[instruction.id] = result.status
+                return result
+            employee_type = available[0]
+
+        if not self._employee_registry.is_registered(employee_type):
+            result = ExecutionResult(
+                instruction_id=instruction.id,
+                status=TaskStatus.FAILED,
+                error=(
+                    f"Employee type '{employee_type}' is not registered. "
+                    f"Available: {self._employee_registry.list_types()}"
+                ),
+            )
+            self._active_tasks[instruction.id] = result.status
+            return result
+
+        self._active_tasks[instruction.id] = TaskStatus.PLANNING
+
+        # ── Resolve tools ─────────────────────────────────────────────────────
+        assert self._tool_manager is not None
+        tool_names = self._tool_manager.list_tools()
+
+        # ── Find or spawn an employee instance ────────────────────────────────
+        # Look for an idle instance of the requested type
+        employee = None
+        for instance in self._employee_registry.list_instances():
+            if instance.employee_type == employee_type and instance.is_idle:
+                employee = instance
+                break
+
+        spawned_temporary = False
+        if employee is None:
+            # Spawn a temporary instance for this task
+            try:
+                employee = await self._employee_manager.start_employee(
+                    type_name=employee_type,
+                )
+                spawned_temporary = True
+            except Exception as exc:
+                result = ExecutionResult(
+                    instruction_id=instruction.id,
+                    status=TaskStatus.FAILED,
+                    error=f"Failed to spawn employee of type '{employee_type}': {exc}",
+                )
+                self._active_tasks[instruction.id] = result.status
+                return result
+
+        # ── Execute ───────────────────────────────────────────────────────────
+        self._active_tasks[instruction.id] = TaskStatus.EXECUTING
+        import time
+        start_ns = time.monotonic_ns()
+        try:
+            task_result = await employee.run(
+                instruction.content,
+                session_id=instruction.session_id,
+                tools_allowed=tool_names,
+                **instruction.metadata,
+            )
+            elapsed_ms = (time.monotonic_ns() - start_ns) / 1_000_000
+            status = TaskStatus.COMPLETED if task_result.success else TaskStatus.FAILED
+            result = ExecutionResult(
+                instruction_id=instruction.id,
+                status=status,
+                output=task_result.output,
+                error=task_result.error,
+                duration_ms=elapsed_ms,
+                metadata={
+                    "task_id": task_result.task_id,
+                    "model_used": task_result.model_used,
+                    "tokens_used": task_result.tokens_used,
+                    "employee_id": employee.config.id,
+                    "employee_type": employee_type,
+                },
+            )
+        except Exception as exc:
+            elapsed_ms = (time.monotonic_ns() - start_ns) / 1_000_000
+            logger.error(
+                "orchestrator execution error",
+                instruction_id=instruction.id,
+                employee_type=employee_type,
+                error=str(exc),
+                exc_info=True,
+            )
+            result = ExecutionResult(
+                instruction_id=instruction.id,
+                status=TaskStatus.FAILED,
+                error=str(exc),
+                duration_ms=elapsed_ms,
+            )
+        finally:
+            # Clean up temporary instances
+            if spawned_temporary:
+                try:
+                    await self._employee_manager.stop_employee(employee.config.id)
+                except Exception:
+                    pass  # best-effort cleanup
+
         self._active_tasks[instruction.id] = result.status
         logger.info(
             "instruction result",
             instruction_id=instruction.id,
             status=result.status.name,
+            duration_ms=round(result.duration_ms, 1),
         )
         return result
 
@@ -308,6 +420,7 @@ class Orchestrator:
             name
             for name, dep in [
                 ("employee_registry", self._employee_registry),
+                ("employee_manager", self._employee_manager),
                 ("runtime_manager", self._runtime_manager),
                 ("memory_manager", self._memory_manager),
                 ("tool_manager", self._tool_manager),

@@ -47,7 +47,9 @@ from app.kernel.orchestrator import Orchestrator
 from app.kernel.registry import ComponentRegistry
 
 if TYPE_CHECKING:
+    from app.conversation.service import ConversationService
     from app.employees.base_employee import BaseEmployee
+    from app.employees.employee_manager import EmployeeManager
     from app.employees.employee_registry import EmployeeRegistry
     from app.memory.memory_manager import MemoryManager
     from app.memory.memory_provider import BaseMemoryProvider
@@ -81,7 +83,9 @@ class Kernel:
         self._memory_manager: MemoryManager | None = None
         self._tool_manager: ToolManager | None = None
         self._employee_registry: EmployeeRegistry | None = None
+        self._employee_manager: EmployeeManager | None = None
         self._orchestrator: Orchestrator | None = None
+        self._conversation_service: ConversationService | None = None
 
         # Component registries (populated before subsystems are started)
         self._pending_runtimes: ComponentRegistry[Any] = ComponentRegistry("runtime")
@@ -118,6 +122,7 @@ class Kernel:
         )
 
         # Late imports to avoid circular dependencies at module load time
+        from app.employees.employee_manager import EmployeeManager
         from app.employees.employee_registry import EmployeeRegistry
         from app.memory.memory_manager import MemoryManager
         from app.runtime.ollama_runtime import OllamaRuntime
@@ -151,9 +156,22 @@ class Kernel:
         await self._lifecycle.transition("employee_registry", ComponentState.INITIALIZING)
         await self._lifecycle.transition("employee_registry", ComponentState.RUNNING)
 
-        # 5. Orchestrator
+        # 5. Employee manager (wraps registry, injects deps, runs discovery)
+        self._employee_manager = EmployeeManager(
+            registry=self._employee_registry,
+            runtime=self._runtime_manager,
+            memory=self._memory_manager,
+            tools=self._tool_manager,
+        )
+        self._lifecycle.register("employee_manager")
+        await self._lifecycle.transition("employee_manager", ComponentState.INITIALIZING)
+        await self._employee_manager.initialize()
+        await self._lifecycle.transition("employee_manager", ComponentState.RUNNING)
+
+        # 6. Orchestrator
         self._orchestrator = Orchestrator(
             employee_registry=self._employee_registry,
+            employee_manager=self._employee_manager,
             runtime_manager=self._runtime_manager,
             memory_manager=self._memory_manager,
             tool_manager=self._tool_manager,
@@ -162,7 +180,7 @@ class Kernel:
         await self._lifecycle.transition("orchestrator", ComponentState.INITIALIZING)
         await self._lifecycle.transition("orchestrator", ComponentState.RUNNING)
 
-        # 6. Register pending components queued before initialize()
+        # 7. Register pending components queued before initialize()
         for name, rt in self._pending_runtimes.all().items():
             await self._runtime_manager.register_runtime(name, rt)
 
@@ -175,10 +193,27 @@ class Kernel:
         for name, employee_cls in self._pending_employee_types:
             self._employee_registry.register(name, employee_cls)
 
-        # 7. Register and start the default Ollama runtime
+        # 8. Register and start the default Ollama runtime
         ollama_rt = OllamaRuntime(base_url=self._settings.ollama_base_url)
         await self._runtime_manager.register_runtime("ollama", ollama_rt)
         await self._runtime_manager.set_default("ollama")
+
+        # 9. ConversationService — wraps runtime + memory + prompt rendering
+        from app.conversation.service import ConversationService
+        from app.prompts.renderer import PromptRenderer
+
+        self._conversation_service = ConversationService(
+            runtime_manager=self._runtime_manager,
+            memory_manager=self._memory_manager,
+            prompt_renderer=PromptRenderer(),
+        )
+        self._lifecycle.register("conversation_service")
+        await self._lifecycle.transition(
+            "conversation_service", ComponentState.INITIALIZING
+        )
+        await self._lifecycle.transition(
+            "conversation_service", ComponentState.RUNNING
+        )
 
         self._initialized = True
         logger.info("kernel initialized — all subsystems running")
@@ -197,6 +232,20 @@ class Kernel:
         if self._orchestrator is not None:
             await self._lifecycle.transition("orchestrator", ComponentState.STOPPING)
             await self._lifecycle.transition("orchestrator", ComponentState.STOPPED)
+
+        if self._conversation_service is not None:
+            await self._lifecycle.transition(
+                "conversation_service", ComponentState.STOPPING
+            )
+            await self._lifecycle.transition(
+                "conversation_service", ComponentState.STOPPED
+            )
+            self._conversation_service = None
+
+        if self._employee_manager is not None:
+            await self._lifecycle.transition("employee_manager", ComponentState.STOPPING)
+            await self._employee_manager.shutdown()
+            await self._lifecycle.transition("employee_manager", ComponentState.STOPPED)
 
         if self._employee_registry is not None:
             await self._lifecycle.transition("employee_registry", ComponentState.STOPPING)
@@ -319,6 +368,14 @@ class Kernel:
             self._employee_registry.list_types()
             if self._employee_registry else []
         )
+        employee_health = (
+            await self._employee_manager.health()
+            if self._employee_manager else {}
+        )
+        conversation_health = (
+            await self._conversation_service.health()
+            if self._conversation_service else {}
+        )
 
         return {
             "status": "healthy" if all_running else "degraded",
@@ -328,6 +385,8 @@ class Kernel:
             "tools": tool_names,
             "memory_providers": memory_provider_names,
             "employee_types": employee_type_names,
+            "employees": employee_health,
+            "conversation": conversation_health,
         }
 
     # ── Accessors ─────────────────────────────────────────────────────────────
@@ -356,6 +415,16 @@ class Kernel:
     def employee_registry(self) -> "EmployeeRegistry | None":
         """The EmployeeRegistry, or ``None`` if not yet initialized."""
         return self._employee_registry
+
+    @property
+    def employee_manager(self) -> "EmployeeManager | None":
+        """The EmployeeManager, or ``None`` if not yet initialized."""
+        return self._employee_manager
+
+    @property
+    def conversation_service(self) -> "ConversationService | None":
+        """The ConversationService, or ``None`` if not yet initialized."""
+        return self._conversation_service
 
     @property
     def is_initialized(self) -> bool:
