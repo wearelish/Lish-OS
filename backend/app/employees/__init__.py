@@ -2,28 +2,17 @@
 
 Sub-modules
 -----------
-base_employee.py     BaseEmployee ABC + EmployeeConfig / TaskContext / TaskResult
-                     + EmployeeCapability + EmployeeMetadata + @employee_type decorator.
-employee_registry.py EmployeeRegistry — type registry + instance registry + discovery.
+base_employee.py     BaseEmployee ABC + EmployeeConfig / TaskContext / TaskResult.
+employee_registry.py EmployeeRegistry — type + instance registry + discovery.
 employee_manager.py  EmployeeManager  — application-level lifecycle manager.
 task.py              TaskStatus, TaskPriority, EmployeeTask, ExecutionPlan.
 planner.py           TaskPlanner — rule-based goal decomposition.
 dispatcher.py        TaskDispatcher, DispatchResult, DispatchSummary,
                      DispatchStatus, DispatchError.
-types/               Specialized employee type implementations:
-                       ceo, developer, designer, researcher, marketing.
-base.py              Sprint 2 BaseEmployee stub (preserved for compat).
-
-Public API::
-
-    from app.employees import (
-        BaseEmployee, EmployeeConfig, EmployeeCapability, EmployeeMetadata,
-        TaskContext, TaskResult, EmployeeRegistry, EmployeeManager, EmployeeState,
-        employee_type,
-        TaskStatus, TaskPriority, EmployeeTask, ExecutionPlan,
-        TaskPlanner,
-        TaskDispatcher, DispatchResult, DispatchSummary, DispatchStatus, DispatchError,
-    )
+executor.py          TaskExecutor, ExecutionResult, ExecutionSummary,
+                     ExecutionStatus, ExecutionError.
+types/               Specialized employee type implementations.
+base.py              Sprint 2 stub (preserved for compat).
 """
 
 from app.employees.base_employee import (
@@ -45,6 +34,13 @@ from app.employees.dispatcher import (
 )
 from app.employees.employee_manager import EmployeeManager
 from app.employees.employee_registry import EmployeeRegistry
+from app.employees.executor import (
+    ExecutionError,
+    ExecutionResult,
+    ExecutionStatus,
+    ExecutionSummary,
+    TaskExecutor,
+)
 from app.employees.planner import TaskPlanner
 from app.employees.task import (
     EmployeeTask,
@@ -55,26 +51,15 @@ from app.employees.task import (
 
 __all__ = [
     # Base framework
-    "BaseEmployee",
-    "EmployeeCapability",
-    "EmployeeConfig",
-    "EmployeeManager",
-    "EmployeeMetadata",
-    "EmployeeRegistry",
-    "EmployeeState",
-    "TaskContext",
-    "TaskResult",
-    "employee_type",
+    "BaseEmployee", "EmployeeCapability", "EmployeeConfig", "EmployeeManager",
+    "EmployeeMetadata", "EmployeeRegistry", "EmployeeState",
+    "TaskContext", "TaskResult", "employee_type",
     # Task planning
-    "EmployeeTask",
-    "ExecutionPlan",
-    "TaskPlanner",
-    "TaskPriority",
-    "TaskStatus",
+    "EmployeeTask", "ExecutionPlan", "TaskPlanner", "TaskPriority", "TaskStatus",
     # Dispatch
-    "DispatchError",
-    "DispatchResult",
-    "DispatchStatus",
-    "DispatchSummary",
+    "DispatchError", "DispatchResult", "DispatchStatus", "DispatchSummary",
     "TaskDispatcher",
+    # Execution
+    "ExecutionError", "ExecutionResult", "ExecutionStatus", "ExecutionSummary",
+    "TaskExecutor",
 ]

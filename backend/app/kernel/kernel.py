@@ -52,6 +52,7 @@ if TYPE_CHECKING:
     from app.employees.dispatcher import TaskDispatcher
     from app.employees.employee_manager import EmployeeManager
     from app.employees.employee_registry import EmployeeRegistry
+    from app.employees.executor import TaskExecutor
     from app.employees.planner import TaskPlanner
     from app.memory.memory_manager import MemoryManager
     from app.memory.memory_provider import BaseMemoryProvider
@@ -81,6 +82,7 @@ class Kernel:
         self._conversation_service: ConversationService | None = None
         self._task_planner: TaskPlanner | None = None
         self._task_dispatcher: TaskDispatcher | None = None
+        self._task_executor: TaskExecutor | None = None
 
         # Component registries (populated before subsystems are started)
         self._pending_runtimes: ComponentRegistry[Any] = ComponentRegistry("runtime")
@@ -235,6 +237,14 @@ class Kernel:
         await self._lifecycle.transition("task_dispatcher", ComponentState.INITIALIZING)
         await self._lifecycle.transition("task_dispatcher", ComponentState.RUNNING)
 
+        # 12. TaskExecutor — runs dispatched tasks via the EmployeeManager
+        from app.employees.executor import TaskExecutor
+
+        self._task_executor = TaskExecutor(employee_manager=self._employee_manager)
+        self._lifecycle.register("task_executor")
+        await self._lifecycle.transition("task_executor", ComponentState.INITIALIZING)
+        await self._lifecycle.transition("task_executor", ComponentState.RUNNING)
+
         self._initialized = True
         logger.info("kernel initialized — all subsystems running")
 
@@ -248,6 +258,11 @@ class Kernel:
             return
 
         logger.info("kernel shutting down")
+
+        if self._task_executor is not None:
+            await self._lifecycle.transition("task_executor", ComponentState.STOPPING)
+            await self._lifecycle.transition("task_executor", ComponentState.STOPPED)
+            self._task_executor = None
 
         if self._task_dispatcher is not None:
             await self._lifecycle.transition("task_dispatcher", ComponentState.STOPPING)
@@ -383,6 +398,11 @@ class Kernel:
             if self._task_dispatcher else {}
         )
 
+        executor_health = (
+            await self._task_executor.health()
+            if self._task_executor else {}
+        )
+
         return {
             "status": "healthy" if all_running else "degraded",
             "initialized": self._initialized,
@@ -395,6 +415,7 @@ class Kernel:
             "conversation": conversation_health,
             "planner": planner_health,
             "dispatcher": dispatcher_health,
+            "executor": executor_health,
         }
 
     # ── Accessors ─────────────────────────────────────────────────────────────
@@ -443,6 +464,11 @@ class Kernel:
     def task_dispatcher(self) -> "TaskDispatcher | None":
         """The TaskDispatcher, or ``None`` if not yet initialized."""
         return self._task_dispatcher
+
+    @property
+    def task_executor(self) -> "TaskExecutor | None":
+        """The TaskExecutor, or ``None`` if not yet initialized."""
+        return self._task_executor
 
     @property
     def is_initialized(self) -> bool:
