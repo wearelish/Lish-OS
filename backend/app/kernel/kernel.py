@@ -157,6 +157,12 @@ class Kernel:
         await self._lifecycle.transition("employee_registry", ComponentState.RUNNING)
 
         # 5. Employee manager (wraps registry, injects deps, runs discovery)
+        # Import specialized employee types BEFORE discovery so the
+        # @employee_type decorators have fired and populated
+        # _EMPLOYEE_REGISTRY_DISCOVERY before EmployeeManager.initialize()
+        # calls registry.discover().
+        import app.employees.types  # noqa: F401 — side-effect import
+
         self._employee_manager = EmployeeManager(
             registry=self._employee_registry,
             runtime=self._runtime_manager,

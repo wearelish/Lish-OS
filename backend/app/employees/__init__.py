@@ -6,6 +6,8 @@ base_employee.py     BaseEmployee ABC + EmployeeConfig / TaskContext / TaskResul
                      + EmployeeCapability + EmployeeMetadata + @employee_type decorator.
 employee_registry.py EmployeeRegistry — type registry + instance registry + discovery.
 employee_manager.py  EmployeeManager  — application-level lifecycle manager.
+types/               Specialized employee type implementations:
+                       ceo, developer, designer, researcher, marketing.
 base.py              Sprint 2 BaseEmployee stub (preserved for compat).
 
 Public API::
@@ -15,6 +17,13 @@ Public API::
         TaskContext, TaskResult, EmployeeRegistry, EmployeeManager, EmployeeState,
         employee_type,
     )
+
+    # Specialized types (also auto-discovered at kernel init):
+    from app.employees.types.ceo import CEOEmployee
+    from app.employees.types.developer import DeveloperEmployee
+    from app.employees.types.designer import DesignerEmployee
+    from app.employees.types.researcher import ResearcherEmployee
+    from app.employees.types.marketing import MarketingEmployee
 """
 
 from app.employees.base_employee import (
