@@ -228,6 +228,7 @@ class Kernel:
         self._lifecycle.register("task_planner")
         await self._lifecycle.transition("task_planner", ComponentState.INITIALIZING)
         await self._lifecycle.transition("task_planner", ComponentState.RUNNING)
+        self._orchestrator.set_task_planner(self._task_planner)
 
         # 11. TaskDispatcher — assigns plan tasks to registered employee types
         from app.employees.dispatcher import TaskDispatcher
@@ -236,6 +237,7 @@ class Kernel:
         self._lifecycle.register("task_dispatcher")
         await self._lifecycle.transition("task_dispatcher", ComponentState.INITIALIZING)
         await self._lifecycle.transition("task_dispatcher", ComponentState.RUNNING)
+        self._orchestrator.set_task_dispatcher(self._task_dispatcher)
 
         # 12. TaskExecutor — runs dispatched tasks via the EmployeeManager
         from app.employees.executor import TaskExecutor
@@ -244,6 +246,7 @@ class Kernel:
         self._lifecycle.register("task_executor")
         await self._lifecycle.transition("task_executor", ComponentState.INITIALIZING)
         await self._lifecycle.transition("task_executor", ComponentState.RUNNING)
+        self._orchestrator.set_task_executor(self._task_executor)
 
         self._initialized = True
         logger.info("kernel initialized — all subsystems running")

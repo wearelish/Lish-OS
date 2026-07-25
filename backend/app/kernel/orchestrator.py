@@ -53,8 +53,11 @@ from typing import TYPE_CHECKING, Any
 from app.core.logging import get_logger
 
 if TYPE_CHECKING:
+    from app.employees.dispatcher import TaskDispatcher
     from app.employees.employee_manager import EmployeeManager
     from app.employees.employee_registry import EmployeeRegistry
+    from app.employees.executor import TaskExecutor
+    from app.employees.planner import TaskPlanner
     from app.memory.memory_manager import MemoryManager
     from app.runtime.runtime_manager import RuntimeManager
     from app.tools.tool_manager import ToolManager
@@ -178,6 +181,9 @@ class Orchestrator:
         self._runtime_manager = runtime_manager
         self._memory_manager = memory_manager
         self._tool_manager = tool_manager
+        self._task_planner = None
+        self._task_dispatcher = None
+        self._task_executor = None
         self._active_tasks: dict[str, TaskStatus] = {}
 
     # ── Dependency injection ──────────────────────────────────────────────────
@@ -201,6 +207,18 @@ class Orchestrator:
     def set_tool_manager(self, manager: "ToolManager") -> None:
         """Inject the tool manager (called by Kernel during init)."""
         self._tool_manager = manager
+
+    def set_task_planner(self, planner: "TaskPlanner") -> None:
+        """Inject the task planner (called by Kernel during init)."""
+        self._task_planner = planner
+
+    def set_task_dispatcher(self, dispatcher: "TaskDispatcher") -> None:
+        """Inject the task dispatcher (called by Kernel during init)."""
+        self._task_dispatcher = dispatcher
+
+    def set_task_executor(self, executor: "TaskExecutor") -> None:
+        """Inject the task executor (called by Kernel during init)."""
+        self._task_executor = executor
 
     # ── Public API ────────────────────────────────────────────────────────────
 

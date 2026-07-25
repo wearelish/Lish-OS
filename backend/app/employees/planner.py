@@ -1,22 +1,35 @@
-"""TaskPlanner — rule-based goal decomposition engine.
+"""TaskPlanner — goal decomposition engine with AI planning and rule-based fallback.
 
-The TaskPlanner converts a user's high-level natural language goal into
-a structured :class:`~app.employees.task.ExecutionPlan` consisting of
-ordered :class:`~app.employees.task.EmployeeTask` instances, each
-assigned to the most appropriate employee type.
+The TaskPlanner converts a user's high-level natural language goal into a
+structured :class:`~app.employees.task.ExecutionPlan` consisting of ordered
+:class:`~app.employees.task.EmployeeTask` instances, each assigned to the
+most appropriate employee type.
 
-This Sprint 6 Phase 2 implementation uses **deterministic rule-based
-planning** — keyword matching determines the goal category, and a
-fixed template then specifies the task sequence and employee assignments.
-No LLM is involved in planning at this stage.
+Planning modes
+--------------
+AI mode (default when a RuntimeManager is supplied)
+    Calls ``RuntimeManager.generate()`` with a structured JSON prompt and
+    validates the response against :class:`~app.schemas.planner.ExecutionPlanSchema`.
+    On any failure (generation error, invalid JSON, schema validation error)
+    it automatically falls back to rule-based planning.
+
+Rule-based mode (always available as fallback)
+    Deterministic keyword-matching classifies the goal into a category, and a
+    fixed template then specifies the task sequence and employee assignments.
+    No LLM is involved.
 
 Design
 ------
-- ``plan(goal)``   — public entry point; returns a validated ExecutionPlan.
-- ``_classify()``  — maps a goal string to a known category.
-- ``_build_plan()``— expands a category into a task sequence template.
-- ``_validate()``  — checks the produced plan for structural correctness.
-- ``health()``     — returns a dict suitable for the Kernel health report.
+- ``plan(goal)``        — async entry point; attempts AI planning, then falls back.
+- ``plan_sync(goal)``   — synchronous entry point; uses rule-based planning only.
+- ``classify(goal)``    — returns the keyword-matched category (public utility).
+- ``_ai_plan()``        — calls the LLM and converts the response to an ExecutionPlan.
+- ``_build_prompt()``   — builds the structured JSON instruction prompt.
+- ``_parse_ai_response()`` — extracts JSON, validates against the schema, converts.
+- ``_classify()``       — maps a goal string to a known category.
+- ``_build_plan()``     — expands a category into a task sequence template.
+- ``_validate()``       — checks the produced plan for structural correctness.
+- ``health()``          — returns a dict suitable for the Kernel health report.
 
 Category → task sequence rules
 -------------------------------
@@ -29,17 +42,22 @@ unknown    : ceo
 
 Usage::
 
+    # AI-assisted planning (falls back automatically on failure)
+    planner = TaskPlanner(runtime_manager=kernel.runtime_manager)
+    plan = await planner.async_plan("Build me a SaaS landing page.")
+
+    # Rule-based only — synchronous, backwards-compatible
     planner = TaskPlanner()
     plan = planner.plan("Build me a SaaS landing page.")
-    for task in plan.tasks:
-        print(task.assigned_employee, "—", task.title)
 """
 
 from __future__ import annotations
 
+import json
 import re
 import uuid
-from typing import Any
+from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any
 
 from app.core.logging import get_logger
 from app.employees.task import (
@@ -49,8 +67,25 @@ from app.employees.task import (
     TaskStatus,
 )
 
+if TYPE_CHECKING:
+    from app.runtime.runtime_manager import RuntimeManager
+
 logger = get_logger(__name__)
 
+
+# ── Constants ─────────────────────────────────────────────────────────────────
+
+# Model used for AI planning when no override is provided.
+_DEFAULT_PLANNING_MODEL = "qwen2.5-coder:7b"
+
+# Temperature for planning calls — low value encourages deterministic JSON output.
+_PLANNING_TEMPERATURE = 0.2
+
+# Max tokens to request from the LLM for the planning response.
+_PLANNING_MAX_TOKENS = 2048
+
+# Known employee type names included in the prompt so the LLM uses valid values.
+_KNOWN_EMPLOYEE_TYPES = ("researcher", "designer", "developer", "marketing", "ceo")
 
 # ── Category keyword maps ─────────────────────────────────────────────────────
 
@@ -243,43 +278,82 @@ _PLAN_TEMPLATES: dict[str, list[tuple[str, str, str, TaskPriority, int]]] = {
 class TaskPlanner:
     """Converts a user goal into a structured ExecutionPlan.
 
-    The planner is stateless — each call to :meth:`plan` produces an
-    independent :class:`~app.employees.task.ExecutionPlan`.
+    When a ``RuntimeManager`` is supplied the planner first attempts
+    AI-assisted planning via ``RuntimeManager.generate()``.  If the LLM
+    call fails, returns unparseable output, or the parsed result fails
+    schema validation, it transparently falls back to the deterministic
+    rule-based planner.  Without a RuntimeManager only rule-based
+    planning is available.
+
+    The planner is stateless per-call — each invocation of :meth:`plan`
+    or :meth:`plan_sync` produces an independent ExecutionPlan.
 
     Args:
-        registered_types: Optional set of employee type names that are
-                          currently registered.  When provided, validation
-                          will flag tasks assigned to missing types.
-                          Pass ``None`` to skip that check.
+        registered_types:  Optional set of employee type names currently
+                           registered.  When provided, validation will flag
+                           tasks assigned to missing types.  Pass ``None``
+                           to skip that check.
+        runtime_manager:   Optional :class:`~app.runtime.runtime_manager.RuntimeManager`
+                           instance.  When supplied, :meth:`plan` attempts
+                           AI planning before falling back to rule-based.
+        planning_model:    Model tag to use for planning LLM calls.
+                           Defaults to ``"llama3:8b"``.
     """
 
     def __init__(
         self,
         registered_types: set[str] | None = None,
+        runtime_manager: "RuntimeManager | None" = None,
+        planning_model: str = _DEFAULT_PLANNING_MODEL,
     ) -> None:
         self._registered_types = registered_types
+        self._runtime_manager = runtime_manager
+        self._planning_model = planning_model
         self._plans_created: int = 0
+        self._ai_plans_succeeded: int = 0
+        self._ai_plans_fell_back: int = 0
 
     # ── Public API ────────────────────────────────────────────────────────────
 
     def plan(self, goal: str) -> ExecutionPlan:
         """Convert a user goal into a validated ExecutionPlan.
 
-        Steps:
-        1. Normalise the goal string.
-        2. Classify the goal into a category.
-        3. Expand the category into a task sequence.
-        4. Wire task dependencies (each task depends on the previous).
-        5. Validate the plan.
+        Uses the deterministic rule-based planner.  This is the synchronous
+        entry point — it is backwards-compatible with all existing callers.
+
+        For AI-assisted planning use :meth:`async_plan`, which attempts LLM
+        generation first and falls back to this method automatically.
 
         Args:
-            goal: A natural language description of what the user wants
-                  (e.g. ``"Build me a SaaS landing page."``).
+            goal: A natural language description of what the user wants.
 
         Returns:
-            A :class:`~app.employees.task.ExecutionPlan` with
-            ``is_valid=True`` on success or ``is_valid=False`` with
-            ``errors`` populated on failure.
+            A validated :class:`~app.employees.task.ExecutionPlan`.
+
+        Raises:
+            ValueError: If ``goal`` is empty or whitespace-only.
+        """
+        goal = goal.strip()
+        if not goal:
+            raise ValueError("goal must not be empty.")
+        return self._rule_based_plan(goal)
+
+    async def async_plan(self, goal: str) -> ExecutionPlan:
+        """Convert a user goal into a validated ExecutionPlan, using AI when available.
+
+        Attempts AI-assisted planning via ``RuntimeManager.generate()`` when a
+        RuntimeManager was supplied at construction time.  Automatically falls
+        back to rule-based planning if the LLM call fails, returns unparseable
+        output, or the result fails schema validation.
+
+        Always falls back to rule-based planning when no RuntimeManager was
+        supplied.
+
+        Args:
+            goal: A natural language description of what the user wants.
+
+        Returns:
+            A validated :class:`~app.employees.task.ExecutionPlan`.
 
         Raises:
             ValueError: If ``goal`` is empty or whitespace-only.
@@ -288,20 +362,29 @@ class TaskPlanner:
         if not goal:
             raise ValueError("goal must not be empty.")
 
-        category = self._classify(goal)
-        execution_plan = self._build_plan(goal, category)
-        self._validate(execution_plan)
-        self._plans_created += 1
+        if self._runtime_manager is not None:
+            execution_plan = await self._ai_plan(goal)
+            if execution_plan is not None:
+                self._validate(execution_plan)
+                self._plans_created += 1
+                self._ai_plans_succeeded += 1
+                logger.info(
+                    "execution plan created via AI",
+                    plan_id=execution_plan.id,
+                    goal=goal[:80],
+                    tasks=execution_plan.total_tasks,
+                    is_valid=execution_plan.is_valid,
+                )
+                return execution_plan
 
-        logger.info(
-            "execution plan created",
-            plan_id=execution_plan.id,
-            goal=goal[:80],
-            category=category,
-            tasks=execution_plan.total_tasks,
-            is_valid=execution_plan.is_valid,
-        )
-        return execution_plan
+            # AI path failed — fall through to rule-based
+            self._ai_plans_fell_back += 1
+            logger.info(
+                "AI planning failed; falling back to rule-based planner",
+                goal=goal[:80],
+            )
+
+        return self._rule_based_plan(goal)
 
     def classify(self, goal: str) -> str:
         """Return the category string for a goal without building a full plan.
@@ -332,11 +415,16 @@ class TaskPlanner:
         Compatible with the Kernel health report format.
 
         Returns:
-            Dict with status, plan count, registered types, and category rules.
+            Dict with status, plan count, AI stats, registered types, and
+            category rules.
         """
         return {
             "status": "healthy",
             "plans_created": self._plans_created,
+            "ai_plans_succeeded": self._ai_plans_succeeded,
+            "ai_plans_fell_back": self._ai_plans_fell_back,
+            "ai_planning_enabled": self._runtime_manager is not None,
+            "planning_model": self._planning_model,
             "registered_types": (
                 sorted(self._registered_types)
                 if self._registered_types is not None
@@ -344,6 +432,274 @@ class TaskPlanner:
             ),
             "supported_categories": list(_PLAN_TEMPLATES),
         }
+
+    # ── AI planning ───────────────────────────────────────────────────────────
+
+    async def _ai_plan(self, goal: str) -> ExecutionPlan | None:
+        """Attempt to produce an ExecutionPlan via the LLM.
+
+        Builds a structured JSON prompt, calls ``RuntimeManager.generate()``,
+        then delegates parsing and validation to ``_parse_ai_response()``.
+
+        Args:
+            goal: Normalised (stripped) user goal.
+
+        Returns:
+            A fully constructed :class:`ExecutionPlan` on success,
+            or ``None`` if any step fails (so the caller can fall back).
+        """
+        from app.runtime.runtime import GenerateRequest  # local import avoids circularity
+
+        prompt = self._build_prompt(goal)
+        try:
+            request = GenerateRequest(
+                model=self._planning_model,
+                prompt=prompt,
+                stream=False,
+                options={
+                    "temperature": _PLANNING_TEMPERATURE,
+                    "num_predict": _PLANNING_MAX_TOKENS,
+                },
+            )
+            response = await self._runtime_manager.generate(request)  # type: ignore[union-attr]
+            raw_text = response.response
+        except Exception as exc:
+            logger.warning(
+                "AI planning: LLM generate() call failed",
+                goal=goal[:80],
+                error=str(exc),
+            )
+            return None
+
+        return self._parse_ai_response(goal, raw_text)
+
+    def _build_prompt(self, goal: str) -> str:
+        """Build the structured JSON instruction prompt sent to the LLM.
+
+        The prompt instructs the model to return only a single valid JSON
+        object matching the ExecutionPlanSchema shape, with no surrounding
+        prose or markdown fences.
+
+        Args:
+            goal: The user goal to plan for.
+
+        Returns:
+            A fully formed prompt string.
+        """
+        known_types = ", ".join(f'"{t}"' for t in _KNOWN_EMPLOYEE_TYPES)
+        return f"""You are an AI project planner. Your ONLY job is to output a single valid JSON object — no prose, no markdown, no code fences.
+
+The JSON must match this exact schema:
+
+{{
+  "id": "<uuid string>",
+  "goal": "<the original user goal>",
+  "summary": "<one sentence describing the overall plan>",
+  "created_at": "<ISO-8601 UTC datetime>",
+  "metadata": {{}},
+  "tasks": [
+    {{
+      "id": "<uuid string>",
+      "title": "<short title>",
+      "description": "<detailed description of what this employee must do>",
+      "assigned_employee": "<one of: {known_types}>",
+      "priority": "<one of: LOW, MEDIUM, HIGH, CRITICAL>",
+      "status": "PENDING",
+      "dependencies": ["<task id of the previous task, or empty list for first task>"]
+    }}
+  ]
+}}
+
+Rules:
+- Each task must have a unique UUID for "id".
+- "dependencies" must contain the "id" of the immediately preceding task, forming a sequential chain. The first task must have an empty list.
+- "assigned_employee" must be exactly one of: {known_types}.
+- "status" must always be "PENDING".
+- Include only the tasks necessary to achieve the goal — typically 2 to 5 tasks.
+- Output ONLY the JSON object. Do not include any explanation before or after it.
+
+Goal: {goal}"""
+
+    def _parse_ai_response(self, goal: str, raw_text: str) -> ExecutionPlan | None:
+        """Parse and validate the LLM's raw text response.
+
+        Steps:
+        1. Extract the first JSON object from the response text (tolerates
+           surrounding prose or markdown fences that the LLM may emit).
+        2. Validate the parsed dict against ExecutionPlanSchema (Pydantic v2).
+        3. Convert the validated schema into an ExecutionPlan dataclass.
+
+        Args:
+            goal:     The user goal (used for fallback metadata only).
+            raw_text: The raw string returned by the LLM.
+
+        Returns:
+            A :class:`ExecutionPlan` on success, or ``None`` on any failure.
+        """
+        # Step 1 — extract JSON from the response (strip fences / prose)
+        json_text = self._extract_json(raw_text)
+        if json_text is None:
+            logger.warning(
+                "AI planning: no JSON object found in LLM response",
+                goal=goal[:80],
+                raw_preview=raw_text[:200],
+            )
+            return None
+
+        try:
+            data = json.loads(json_text)
+        except json.JSONDecodeError as exc:
+            logger.warning(
+                "AI planning: JSON parse error",
+                goal=goal[:80],
+                error=str(exc),
+                raw_preview=json_text[:200],
+            )
+            return None
+
+        # Step 2 — validate against ExecutionPlanSchema
+        try:
+            from app.schemas.planner import ExecutionPlanSchema  # local import
+            schema = ExecutionPlanSchema.model_validate(data)
+        except Exception as exc:
+            logger.warning(
+                "AI planning: schema validation failed",
+                goal=goal[:80],
+                error=str(exc),
+            )
+            return None
+
+        # Step 3 — convert schema → domain dataclass
+        try:
+            return self._schema_to_execution_plan(schema)
+        except Exception as exc:
+            logger.warning(
+                "AI planning: conversion from schema to ExecutionPlan failed",
+                goal=goal[:80],
+                error=str(exc),
+            )
+            return None
+
+    @staticmethod
+    def _extract_json(text: str) -> str | None:
+        """Extract the first complete JSON object from a string.
+
+        Handles LLM responses that wrap JSON in markdown code fences
+        (```json ... ```) or include leading/trailing prose.
+
+        Args:
+            text: Raw LLM output string.
+
+        Returns:
+            The extracted JSON string, or ``None`` if none was found.
+        """
+        # Strip markdown code fences if present
+        fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
+        if fence_match:
+            return fence_match.group(1)
+
+        # Find the first '{' and its matching '}' by counting braces
+        start = text.find("{")
+        if start == -1:
+            return None
+        depth = 0
+        for i, ch in enumerate(text[start:], start=start):
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return text[start : i + 1]
+        return None
+
+    @staticmethod
+    def _schema_to_execution_plan(schema: Any) -> ExecutionPlan:
+        """Convert a validated ExecutionPlanSchema into an ExecutionPlan dataclass.
+
+        Maps ``PlanTaskPriority`` and ``PlanTaskStatus`` enum values back to
+        the domain-layer ``TaskPriority`` and ``TaskStatus`` enums.
+
+        Args:
+            schema: A validated ``ExecutionPlanSchema`` instance.
+
+        Returns:
+            An :class:`ExecutionPlan` dataclass.
+        """
+        from app.schemas.planner import PlanTaskPriority, PlanTaskStatus  # local import
+
+        _priority_map: dict[str, TaskPriority] = {
+            PlanTaskPriority.LOW.value: TaskPriority.LOW,
+            PlanTaskPriority.MEDIUM.value: TaskPriority.MEDIUM,
+            PlanTaskPriority.HIGH.value: TaskPriority.HIGH,
+            PlanTaskPriority.CRITICAL.value: TaskPriority.CRITICAL,
+        }
+        _status_map: dict[str, TaskStatus] = {
+            PlanTaskStatus.PENDING.value: TaskStatus.PENDING,
+            PlanTaskStatus.IN_PROGRESS.value: TaskStatus.IN_PROGRESS,
+            PlanTaskStatus.COMPLETED.value: TaskStatus.COMPLETED,
+            PlanTaskStatus.FAILED.value: TaskStatus.FAILED,
+            PlanTaskStatus.SKIPPED.value: TaskStatus.SKIPPED,
+            PlanTaskStatus.CANCELLED.value: TaskStatus.CANCELLED,
+        }
+
+        tasks: list[EmployeeTask] = []
+        for pt in schema.tasks:
+            task = EmployeeTask(
+                id=pt.id,
+                title=pt.title,
+                description=pt.description,
+                assigned_employee=pt.assigned_employee,
+                priority=_priority_map.get(pt.priority.value, TaskPriority.MEDIUM),
+                status=_status_map.get(pt.status.value, TaskStatus.PENDING),
+                dependencies=list(pt.dependencies),
+                metadata={"planning_strategy": "ai"},
+            )
+            tasks.append(task)
+
+        return ExecutionPlan(
+            id=schema.id,
+            goal=schema.goal,
+            tasks=tasks,
+            category="ai_generated",
+            metadata={
+                **schema.metadata,
+                "planner_version": "2.0",
+                "planning_strategy": "ai",
+                "summary": schema.summary,
+            },
+            created_at=schema.created_at
+            if isinstance(schema.created_at, datetime)
+            else datetime.now(timezone.utc),
+        )
+
+    # ── Rule-based planning ───────────────────────────────────────────────────
+
+    def _rule_based_plan(self, goal: str) -> ExecutionPlan:
+        """Run the deterministic rule-based planner.
+
+        Used directly when no RuntimeManager is configured, and as the
+        automatic fallback when AI planning fails.
+
+        Args:
+            goal: Normalised (stripped) user goal.
+
+        Returns:
+            A validated :class:`ExecutionPlan`.
+        """
+        category = self._classify(goal)
+        execution_plan = self._build_plan(goal, category)
+        self._validate(execution_plan)
+        self._plans_created += 1
+
+        logger.info(
+            "execution plan created via rule-based planner",
+            plan_id=execution_plan.id,
+            goal=goal[:80],
+            category=category,
+            tasks=execution_plan.total_tasks,
+            is_valid=execution_plan.is_valid,
+        )
+        return execution_plan
 
     # ── Classification ────────────────────────────────────────────────────────
 
@@ -417,7 +773,7 @@ class TaskPlanner:
             tasks=tasks,
             category=category,
             metadata={
-                "planner_version": "1.0",
+                "planner_version": "2.0",
                 "planning_strategy": "rule_based",
             },
         )
@@ -539,5 +895,6 @@ class TaskPlanner:
         return (
             f"<TaskPlanner "
             f"plans_created={self._plans_created} "
+            f"ai_enabled={self._runtime_manager is not None} "
             f"registered_types={self._registered_types}>"
         )
