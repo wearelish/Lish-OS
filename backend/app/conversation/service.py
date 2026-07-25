@@ -89,7 +89,7 @@ class ConversationService:
         max_retries: int = _DEFAULT_MAX_RETRIES,
         retry_delay: float = _DEFAULT_RETRY_DELAY,
         default_timeout: float = _DEFAULT_TIMEOUT,
-        default_model: str = "llama3:8b",
+        default_model: str = "qwen2.5-coder:7b",
     ) -> None:
         self._runtime = runtime_manager
         self._memory = memory_manager

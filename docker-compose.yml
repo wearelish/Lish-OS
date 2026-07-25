@@ -35,7 +35,7 @@ services:
       - BACKEND_PORT=8000
       - POSTGRES_HOST=postgres
       - REDIS_HOST=redis
-      - OLLAMA_HOST=ollama
+      - OLLAMA_HOST=host.docker.internal
     depends_on:
       postgres:
         condition: service_healthy
