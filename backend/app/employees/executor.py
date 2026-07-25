@@ -382,6 +382,11 @@ class TaskExecutor:
         ``summary.results``.  Non-DISPATCHED results are converted to
         SKIPPED ExecutionResults without touching the employee.
 
+        Plan-level caller context (``session_id``, ``tools_allowed``,
+        ``metadata``) is read from ``summary.run_context`` and forwarded
+        to every :meth:`execute_one` call so employees receive the full
+        context that was present at instruction submission time.
+
         Args:
             summary: The :class:`DispatchSummary` to execute.
 
@@ -394,12 +399,20 @@ class TaskExecutor:
             plan_goal=summary.plan_goal,
         )
 
+        # Extract plan-level caller context injected by the Orchestrator.
+        run_context = summary.run_context
+        session_id: str | None = run_context.get("session_id")
+        tools_allowed: list[str] = run_context.get("tools_allowed") or []
+        caller_metadata: dict[str, Any] = run_context.get("metadata") or {}
+
         logger.info(
             "execution started",
             plan_id=summary.plan_id,
             goal=summary.plan_goal[:80],
             total=summary.total_tasks,
             dispatched=summary.dispatched_count,
+            session_id=session_id,
+            tools_count=len(tools_allowed),
         )
 
         for dispatch_result in summary.results:
@@ -409,7 +422,12 @@ class TaskExecutor:
                 exec_summary.results.append(er)
                 continue
 
-            er = await self.execute_one(dispatch_result)
+            er = await self.execute_one(
+                dispatch_result,
+                session_id=session_id,
+                tools_allowed=tools_allowed,
+                caller_metadata=caller_metadata,
+            )
             exec_summary.results.append(er)
 
             # Update cumulative counters
@@ -433,7 +451,13 @@ class TaskExecutor:
         )
         return exec_summary
 
-    async def execute_one(self, dispatch_result: DispatchResult) -> ExecutionResult:
+    async def execute_one(
+        self,
+        dispatch_result: DispatchResult,
+        session_id: str | None = None,
+        tools_allowed: list[str] | None = None,
+        caller_metadata: dict[str, Any] | None = None,
+    ) -> ExecutionResult:
         """Execute a single DISPATCHED task.
 
         Spawns a temporary employee instance, calls ``employee.run()``,
@@ -443,7 +467,18 @@ class TaskExecutor:
         immediately.
 
         Args:
-            dispatch_result: A :class:`DispatchResult` from the dispatcher.
+            dispatch_result:  A :class:`DispatchResult` from the dispatcher.
+            session_id:       Session identifier for memory continuity,
+                              forwarded from the originating Instruction.
+                              When ``None`` a fresh UUID is generated so
+                              each task attempt is independently addressable.
+            tools_allowed:    Names of tools the employee may use.
+                              Forwarded from the ToolManager via
+                              :class:`DispatchSummary.run_context`.
+                              Defaults to an empty list when not supplied.
+            caller_metadata:  Arbitrary kwargs from ``Instruction.metadata``
+                              forwarded as keyword arguments to
+                              ``employee.run()``.  Defaults to empty dict.
 
         Returns:
             An :class:`ExecutionResult` describing the outcome.
@@ -506,8 +541,10 @@ class TaskExecutor:
                 try:
                     task_result = await employee_instance.run(
                         instruction,
-                        session_id=str(uuid.uuid4()),
+                        session_id=session_id or str(uuid.uuid4()),
                         task_id=task_id,
+                        tools_allowed=tools_allowed or [],
+                        **(caller_metadata or {}),
                     )
                     retries = attempt  # record how many attempts were needed
                     break  # Success — exit retry loop
