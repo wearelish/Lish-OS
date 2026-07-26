@@ -69,7 +69,7 @@ class DeveloperEmployee(BaseEmployee):
     """
 
     employee_type: str = "developer"
-    default_model: str = "llama3:8b"
+    default_model: str = "qwen2.5-coder:7b"
     description: str = (
         "Senior Software Developer responsible for writing, reviewing, and "
         "architecting code across the Lish OS platform."

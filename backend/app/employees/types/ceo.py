@@ -68,7 +68,7 @@ class CEOEmployee(BaseEmployee):
     """
 
     employee_type: str = "ceo"
-    default_model: str = "llama3:8b"
+    default_model: str = "qwen2.5-coder:7b"
     description: str = (
         "Chief Executive Officer responsible for strategic direction, "
         "executive decision-making, and cross-functional alignment."

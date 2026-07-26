@@ -66,7 +66,7 @@ class MarketingEmployee(BaseEmployee):
     """
 
     employee_type: str = "marketing"
-    default_model: str = "llama3:8b"
+    default_model: str = "qwen2.5-coder:7b"
     description: str = (
         "Senior Marketing Strategist responsible for messaging, content "
         "strategy, campaign planning, and brand voice for Lish OS."

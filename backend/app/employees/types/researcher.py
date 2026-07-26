@@ -67,7 +67,7 @@ class ResearcherEmployee(BaseEmployee):
     """
 
     employee_type: str = "researcher"
-    default_model: str = "llama3:8b"
+    default_model: str = "qwen2.5-coder:7b"
     description: str = (
         "Senior Research Analyst responsible for information gathering, "
         "critical analysis, and producing evidence-based insights."
