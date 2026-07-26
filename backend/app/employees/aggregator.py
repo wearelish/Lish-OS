@@ -219,6 +219,7 @@ class ResultAggregator:
         narrative = self._build_narrative(plan_goal, task_outputs)
         error_summary = self._build_error_summary(task_outputs)
         is_successful = exec_summary.is_fully_successful
+        tool_stats = self._build_tool_stats(task_outputs)
 
         result = AggregatedResult(
             goal=plan_goal,
@@ -234,6 +235,7 @@ class ResultAggregator:
             metadata={
                 "plan_id": exec_summary.plan_id,
                 **(plan_metadata or {}),
+                **tool_stats,
             },
         )
 
@@ -323,13 +325,60 @@ class ResultAggregator:
             sections.append("\n".join(failure_lines))
 
         if not successful and not failed:
-            # All skipped — provide a minimal response
             sections.append(
                 "No tasks were executed. "
                 "All tasks were skipped due to dispatch failures or invalid plan."
             )
 
         return "\n\n".join(sections)
+
+    @staticmethod
+    def _build_tool_stats(task_outputs: list[TaskOutput]) -> dict[str, Any]:
+        """Extract and aggregate tool execution statistics from task metadata.
+
+        Each ``TaskOutput.metadata`` may contain a ``"tool_executions"`` list
+        populated by :meth:`~app.employees.base_employee.BaseEmployee.execute_tool`.
+        This method collects all records across tasks and produces summary
+        statistics suitable for inclusion in :attr:`AggregatedResult.metadata`.
+
+        Args:
+            task_outputs: The per-task outputs from the execution.
+
+        Returns:
+            A dict with keys:
+            - ``tool_executions``:       Flat list of all tool execution dicts.
+            - ``tool_execution_count``:  Total number of tool calls.
+            - ``tool_success_count``:    Number that succeeded.
+            - ``tool_failure_count``:    Number that failed.
+            - ``tool_avg_duration_ms``:  Average wall-clock time, or 0.0.
+        """
+        all_executions: list[dict[str, Any]] = []
+        for task_out in task_outputs:
+            execs = task_out.metadata.get("tool_executions")
+            if execs and isinstance(execs, list):
+                all_executions.extend(execs)
+
+        if not all_executions:
+            return {
+                "tool_executions": [],
+                "tool_execution_count": 0,
+                "tool_success_count": 0,
+                "tool_failure_count": 0,
+                "tool_avg_duration_ms": 0.0,
+            }
+
+        success_count = sum(1 for e in all_executions if e.get("success"))
+        failure_count = len(all_executions) - success_count
+        durations = [e.get("execution_time_ms", 0.0) for e in all_executions]
+        avg_duration = sum(durations) / len(durations) if durations else 0.0
+
+        return {
+            "tool_executions": all_executions,
+            "tool_execution_count": len(all_executions),
+            "tool_success_count": success_count,
+            "tool_failure_count": failure_count,
+            "tool_avg_duration_ms": round(avg_duration, 2),
+        }
 
     @staticmethod
     def _build_error_summary(task_outputs: list[TaskOutput]) -> str | None:
