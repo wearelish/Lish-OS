@@ -83,6 +83,7 @@ class Kernel:
         self._task_planner: TaskPlanner | None = None
         self._task_dispatcher: TaskDispatcher | None = None
         self._task_executor: TaskExecutor | None = None
+        self._result_aggregator: Any | None = None
 
         # Component registries (populated before subsystems are started)
         self._pending_runtimes: ComponentRegistry[Any] = ComponentRegistry("runtime")
@@ -248,6 +249,15 @@ class Kernel:
         await self._lifecycle.transition("task_executor", ComponentState.RUNNING)
         self._orchestrator.set_task_executor(self._task_executor)
 
+        # 13. ResultAggregator — structures ExecutionSummary into a narrative response
+        from app.employees.aggregator import ResultAggregator
+
+        self._result_aggregator = ResultAggregator()
+        self._lifecycle.register("result_aggregator")
+        await self._lifecycle.transition("result_aggregator", ComponentState.INITIALIZING)
+        await self._lifecycle.transition("result_aggregator", ComponentState.RUNNING)
+        self._orchestrator.set_result_aggregator(self._result_aggregator)
+
         self._initialized = True
         logger.info("kernel initialized — all subsystems running")
 
@@ -266,6 +276,11 @@ class Kernel:
             await self._lifecycle.transition("task_executor", ComponentState.STOPPING)
             await self._lifecycle.transition("task_executor", ComponentState.STOPPED)
             self._task_executor = None
+
+        if self._result_aggregator is not None:
+            await self._lifecycle.transition("result_aggregator", ComponentState.STOPPING)
+            await self._lifecycle.transition("result_aggregator", ComponentState.STOPPED)
+            self._result_aggregator = None
 
         if self._task_dispatcher is not None:
             await self._lifecycle.transition("task_dispatcher", ComponentState.STOPPING)
@@ -472,6 +487,11 @@ class Kernel:
     def task_executor(self) -> "TaskExecutor | None":
         """The TaskExecutor, or ``None`` if not yet initialized."""
         return self._task_executor
+
+    @property
+    def result_aggregator(self) -> Any:
+        """The ResultAggregator, or ``None`` if not yet initialized."""
+        return self._result_aggregator
 
     @property
     def is_initialized(self) -> bool:

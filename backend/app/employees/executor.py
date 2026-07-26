@@ -378,9 +378,11 @@ class TaskExecutor:
     async def execute(self, summary: DispatchSummary) -> ExecutionSummary:
         """Execute all DISPATCHED tasks in a DispatchSummary.
 
-        Tasks are executed sequentially in the order they appear in
-        ``summary.results``.  Non-DISPATCHED results are converted to
-        SKIPPED ExecutionResults without touching the employee.
+        Tasks with satisfied dependencies execute in parallel (gathered);
+        tasks whose dependencies have not yet completed wait for the next
+        wave.  Non-DISPATCHED results are converted to SKIPPED immediately
+        and their IDs are treated as "completed" so dependent tasks are not
+        permanently blocked.
 
         Plan-level caller context (``session_id``, ``tools_allowed``,
         ``metadata``) is read from ``summary.run_context`` and forwarded
@@ -392,7 +394,7 @@ class TaskExecutor:
 
         Returns:
             An :class:`ExecutionSummary` with one :class:`ExecutionResult`
-            per task in the dispatch summary.
+            per task in the dispatch summary, in dependency-resolved order.
         """
         exec_summary = ExecutionSummary(
             plan_id=summary.plan_id,
@@ -415,29 +417,111 @@ class TaskExecutor:
             tools_count=len(tools_allowed),
         )
 
-        for dispatch_result in summary.results:
-            if dispatch_result.status != DispatchStatus.DISPATCHED:
-                # Not dispatched — skip without touching the employee
-                er = self._make_skipped(dispatch_result)
-                exec_summary.results.append(er)
-                continue
+        # Build an index for fast dependency lookup.
+        # Maps dispatch_task_id → DispatchResult for all results.
+        result_index: dict[str, DispatchResult] = {
+            dr.task_id: dr for dr in summary.results
+        }
 
-            er = await self.execute_one(
-                dispatch_result,
-                session_id=session_id,
-                tools_allowed=tools_allowed,
-                caller_metadata=caller_metadata,
-            )
-            exec_summary.results.append(er)
+        # Track which task IDs are done (succeeded, failed, or skipped)
+        # so dependency gates can be evaluated.
+        completed_ids: set[str] = set()
 
-            # Update cumulative counters
-            self._executed_tasks += 1
-            if er.is_successful:
-                self._successful_tasks += 1
-            else:
-                self._failed_tasks += 1
-            self._total_duration_ms += er.duration_ms
+        # Preserve original plan order in the final results list.
+        # We accumulate results into a dict keyed by task_id, then
+        # re-order at the end.
+        ordered_results: dict[str, ExecutionResult] = {}
 
+        # Work through tasks in waves until every task is handled.
+        remaining: list[DispatchResult] = list(summary.results)
+
+        while remaining:
+            # Identify tasks that are ready to run this wave:
+            # all their dependencies are in completed_ids.
+            ready_this_wave: list[DispatchResult] = []
+            still_waiting: list[DispatchResult] = []
+
+            for dr in remaining:
+                deps_satisfied = all(
+                    dep_id in completed_ids
+                    for dep_id in dr.dependencies
+                    # Ignore dependency IDs that aren't in this plan
+                    # (they were completed before this dispatch batch).
+                    if dep_id in result_index
+                )
+                if deps_satisfied:
+                    ready_this_wave.append(dr)
+                else:
+                    still_waiting.append(dr)
+
+            if not ready_this_wave:
+                # Dependency cycle or external dependency — advance by
+                # releasing remaining tasks as SKIPPED to avoid deadlock.
+                logger.warning(
+                    "execution deadlock detected — releasing remaining tasks as skipped",
+                    plan_id=summary.plan_id,
+                    stuck_tasks=[dr.task_id for dr in still_waiting],
+                )
+                for dr in still_waiting:
+                    er = self._make_skipped(dr)
+                    ordered_results[dr.task_id] = er
+                    completed_ids.add(dr.task_id)
+                break
+
+            # Separate into DISPATCHED (run in parallel) vs others (skip immediately).
+            to_run = [dr for dr in ready_this_wave if dr.status == DispatchStatus.DISPATCHED]
+            to_skip = [dr for dr in ready_this_wave if dr.status != DispatchStatus.DISPATCHED]
+
+            # Skip non-dispatched tasks first.
+            for dr in to_skip:
+                er = self._make_skipped(dr)
+                ordered_results[dr.task_id] = er
+                completed_ids.add(dr.task_id)
+
+            # Run dispatched tasks in parallel.
+            if to_run:
+                wave_num = len(summary.results) - len(remaining) + 1
+                logger.debug(
+                    "executing wave",
+                    plan_id=summary.plan_id,
+                    wave=wave_num,
+                    tasks=len(to_run),
+                    parallel=len(to_run) > 1,
+                )
+                wave_results: list[ExecutionResult] = list(
+                    await asyncio.gather(
+                        *[
+                            self.execute_one(
+                                dr,
+                                session_id=session_id,
+                                tools_allowed=tools_allowed,
+                                caller_metadata=caller_metadata,
+                            )
+                            for dr in to_run
+                        ]
+                    )
+                )
+
+                for er in wave_results:
+                    ordered_results[er.dispatch_task_id] = er
+                    completed_ids.add(er.dispatch_task_id)
+
+                    # Update cumulative counters.
+                    self._executed_tasks += 1
+                    if er.is_successful:
+                        self._successful_tasks += 1
+                    else:
+                        self._failed_tasks += 1
+                    self._total_duration_ms += er.duration_ms
+
+            remaining = still_waiting
+
+        # Re-order results to match original plan order.
+        exec_summary.results = [
+            ordered_results[dr.task_id]
+            for dr in summary.results
+            if dr.task_id in ordered_results
+        ]
         exec_summary.completed_at = datetime.now(timezone.utc)
 
         logger.info(

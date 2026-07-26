@@ -51,6 +51,7 @@ from typing import TYPE_CHECKING, Any
 from app.core.logging import get_logger
 
 if TYPE_CHECKING:
+    from app.employees.aggregator import AggregatedResult, ResultAggregator
     from app.employees.dispatcher import TaskDispatcher
     from app.employees.employee_manager import EmployeeManager
     from app.employees.employee_registry import EmployeeRegistry
@@ -183,6 +184,7 @@ class Orchestrator:
         self._task_planner: TaskPlanner | None = None
         self._task_dispatcher: TaskDispatcher | None = None
         self._task_executor: TaskExecutor | None = None
+        self._result_aggregator: ResultAggregator | None = None
         self._active_tasks: dict[str, TaskStatus] = {}
 
     # ── Dependency injection ──────────────────────────────────────────────────
@@ -218,6 +220,10 @@ class Orchestrator:
     def set_task_executor(self, executor: "TaskExecutor") -> None:
         """Inject the task executor (called by Kernel during init)."""
         self._task_executor = executor
+
+    def set_result_aggregator(self, aggregator: "ResultAggregator") -> None:
+        """Inject the result aggregator (called by Kernel during init)."""
+        self._result_aggregator = aggregator
 
     # ── Public API ────────────────────────────────────────────────────────────
 
@@ -426,8 +432,8 @@ class Orchestrator:
 
     # ── Private helpers ───────────────────────────────────────────────────────
 
-    @staticmethod
     def _adapt_summary(
+        self,
         instruction_id: str,
         workforce_plan: Any,
         exec_summary: Any,
@@ -435,8 +441,10 @@ class Orchestrator:
     ) -> ExecutionResult:
         """Convert an executor ExecutionSummary into an orchestrator ExecutionResult.
 
-        Concatenates outputs from all successful tasks.  Collects error
-        messages from failed tasks into a single error string.
+        When a ResultAggregator is injected it is used to produce a rich
+        structured narrative.  The aggregated output becomes the primary
+        ``output`` field.  When no aggregator is available the method falls
+        back to simple concatenation for backward compatibility.
 
         Args:
             instruction_id: The originating instruction UUID.
@@ -447,6 +455,36 @@ class Orchestrator:
         Returns:
             An :class:`ExecutionResult`.
         """
+        base_metadata: dict[str, Any] = {
+            "plan_id": workforce_plan.id,
+            "plan_category": workforce_plan.category,
+            "total_tasks": exec_summary.total_tasks,
+            "successful_tasks": exec_summary.successful_count,
+            "failed_tasks": exec_summary.failed_count,
+            "skipped_tasks": exec_summary.skipped_count,
+        }
+
+        if self._result_aggregator is not None:
+            agg = self._result_aggregator.aggregate(
+                exec_summary,
+                plan_goal=workforce_plan.goal,
+                plan_metadata={"plan_category": workforce_plan.category},
+            )
+            return ExecutionResult(
+                instruction_id=instruction_id,
+                status=TaskStatus.COMPLETED if agg.is_successful else TaskStatus.FAILED,
+                output=agg.narrative,
+                error=agg.error_summary,
+                duration_ms=duration_ms,
+                metadata={
+                    **base_metadata,
+                    "aggregated": True,
+                    "aggregated_at": agg.aggregated_at.isoformat(),
+                    "task_outputs": [t.to_dict() for t in agg.task_outputs],
+                },
+            )
+
+        # Fallback: simple concatenation (no aggregator injected)
         if exec_summary.is_fully_successful:
             status = TaskStatus.COMPLETED
             output = "\n\n".join(
@@ -471,14 +509,7 @@ class Orchestrator:
             output=output,
             error=error,
             duration_ms=duration_ms,
-            metadata={
-                "plan_id": workforce_plan.id,
-                "plan_category": workforce_plan.category,
-                "total_tasks": exec_summary.total_tasks,
-                "successful_tasks": exec_summary.successful_count,
-                "failed_tasks": exec_summary.failed_count,
-                "skipped_tasks": exec_summary.skipped_count,
-            },
+            metadata={**base_metadata, "aggregated": False},
         )
 
     def _require_ready(self) -> None:
