@@ -256,3 +256,156 @@ class BaseTool(ABC):
             f"name={self.name!r} "
             f"category={self.category!r}>"
         )
+
+
+# ── Enriched execution result ─────────────────────────────────────────────────
+
+
+@dataclass
+class ToolExecutionResult:
+    """Structured result from :meth:`ToolManager.execute_tool`.
+
+    Wraps :class:`ToolResult` and adds execution context fields required
+    by Sprint 9A: timing, attribution, and a permission-denial indicator.
+
+    Attributes:
+        tool_name:        Name of the tool that was invoked.
+        employee_type:    Employee type that requested execution (or ``None``
+                          when called outside an employee context).
+        success:          Whether the tool completed without error.
+        output:           Primary text/data output from the tool.
+        error:            Error or denial message when ``success`` is ``False``.
+        execution_time_ms: Wall-clock time for the tool call in milliseconds.
+        permission_denied: ``True`` when failure was caused by a permission
+                           check rather than a runtime error.
+        metadata:         Merged metadata from the underlying :class:`ToolResult`
+                          plus any caller-supplied context.
+    """
+
+    tool_name: str
+    employee_type: str | None
+    success: bool
+    output: str
+    error: str | None
+    execution_time_ms: float
+    permission_denied: bool = False
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    # ── Factories ─────────────────────────────────────────────────────────────
+
+    @classmethod
+    def from_tool_result(
+        cls,
+        result: ToolResult,
+        *,
+        tool_name: str,
+        employee_type: str | None,
+        execution_time_ms: float,
+        extra_metadata: dict[str, Any] | None = None,
+    ) -> "ToolExecutionResult":
+        """Build from an underlying :class:`ToolResult`.
+
+        Args:
+            result:            The raw result returned by the tool.
+            tool_name:         Name of the tool invoked.
+            employee_type:     Employee type that requested the tool.
+            execution_time_ms: Elapsed wall-clock time in milliseconds.
+            extra_metadata:    Caller-supplied metadata merged into the result.
+
+        Returns:
+            A fully populated :class:`ToolExecutionResult`.
+        """
+        merged: dict[str, Any] = dict(result.metadata)
+        if extra_metadata:
+            merged.update(extra_metadata)
+        return cls(
+            tool_name=tool_name,
+            employee_type=employee_type,
+            success=result.success,
+            output=result.output,
+            error=result.error,
+            execution_time_ms=execution_time_ms,
+            permission_denied=False,
+            metadata=merged,
+        )
+
+    @classmethod
+    def denied(
+        cls,
+        *,
+        tool_name: str,
+        employee_type: str | None,
+        reason: str,
+        execution_time_ms: float = 0.0,
+    ) -> "ToolExecutionResult":
+        """Build a permission-denied result.
+
+        Args:
+            tool_name:         The tool that was blocked.
+            employee_type:     The employee type that was denied.
+            reason:            Human-readable denial message.
+            execution_time_ms: Elapsed time before the denial (usually ~0).
+
+        Returns:
+            A :class:`ToolExecutionResult` with ``permission_denied=True``.
+        """
+        return cls(
+            tool_name=tool_name,
+            employee_type=employee_type,
+            success=False,
+            output="",
+            error=reason,
+            execution_time_ms=execution_time_ms,
+            permission_denied=True,
+        )
+
+    @classmethod
+    def not_found(
+        cls,
+        *,
+        tool_name: str,
+        employee_type: str | None,
+        execution_time_ms: float = 0.0,
+    ) -> "ToolExecutionResult":
+        """Build a tool-not-found result.
+
+        Args:
+            tool_name:         The requested tool name.
+            employee_type:     The requesting employee type.
+            execution_time_ms: Elapsed time before the lookup failed.
+
+        Returns:
+            A failed :class:`ToolExecutionResult` describing the missing tool.
+        """
+        return cls(
+            tool_name=tool_name,
+            employee_type=employee_type,
+            success=False,
+            output="",
+            error=f"Tool '{tool_name}' is not registered.",
+            execution_time_ms=execution_time_ms,
+            permission_denied=False,
+        )
+
+    # ── Helpers ───────────────────────────────────────────────────────────────
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serialisable representation."""
+        return {
+            "tool_name": self.tool_name,
+            "employee_type": self.employee_type,
+            "success": self.success,
+            "output": self.output,
+            "error": self.error,
+            "execution_time_ms": self.execution_time_ms,
+            "permission_denied": self.permission_denied,
+            "metadata": self.metadata,
+        }
+
+    def __repr__(self) -> str:
+        return (
+            f"<ToolExecutionResult tool={self.tool_name!r} "
+            f"employee={self.employee_type!r} "
+            f"success={self.success} "
+            f"time_ms={self.execution_time_ms:.1f}>"
+        )
