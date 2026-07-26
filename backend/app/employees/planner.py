@@ -33,12 +33,13 @@ Design
 
 Category → task sequence rules
 -------------------------------
-website    : researcher → designer → developer → marketing → ceo
-api        : researcher → developer → ceo
-ui         : designer → developer → ceo
-research   : researcher → ceo
-marketing  : marketing → ceo
-unknown    : ceo
+software_development : researcher → developer → developer → ceo
+website              : researcher → designer → developer → marketing → ceo
+api                  : researcher → developer → ceo
+ui                   : designer → developer → ceo
+research             : researcher → ceo
+marketing            : marketing → ceo
+unknown              : ceo
 
 Usage::
 
@@ -91,7 +92,43 @@ _KNOWN_EMPLOYEE_TYPES = ("researcher", "designer", "developer", "marketing", "ce
 
 # Each entry: category name → frozenset of lowercase keywords / phrases.
 # Patterns are tested in priority order (most specific first).
+#
+# ``software_development`` is listed first because its keywords are more
+# specific than those of the generic ``website``/``api`` categories and
+# should not be overshadowed by them.
 _CATEGORY_KEYWORDS: list[tuple[str, frozenset[str]]] = [
+    (
+        "software_development",
+        frozenset({
+            # General software craft
+            "code", "coding", "program", "programming", "software",
+            "implement", "implementation", "develop", "development",
+            # Debugging & quality
+            "debug", "debugging", "bug", "fix bug", "bugfix",
+            "refactor", "refactoring", "clean up code", "code review",
+            # Testing
+            "test", "testing", "unit test", "integration test",
+            "end-to-end test", "e2e test", "pytest", "jest",
+            "tdd", "test-driven",
+            # Documentation
+            "docstring", "documentation", "readme", "docs", "document",
+            "jsdoc", "sphinx",
+            # Frontend (code-specific phrasing)
+            "frontend development", "react", "vue", "angular",
+            "next.js", "typescript", "javascript", "html", "css",
+            # DevOps / infra-as-code
+            "devops", "ci/cd", "pipeline", "dockerfile", "docker",
+            "kubernetes", "k8s", "terraform", "infrastructure as code",
+            "iac", "ansible", "deployment script", "github actions",
+            "shell script", "bash script",
+            # Database / data layer
+            "sql", "query", "schema", "migration", "database schema",
+            "stored procedure", "orm",
+            # Scripting
+            "script", "scripting", "automation script", "python script",
+            "shell", "cli tool", "command-line tool",
+        }),
+    ),
     (
         "website",
         frozenset({
@@ -141,6 +178,40 @@ _CATEGORY_KEYWORDS: list[tuple[str, frozenset[str]]] = [
 # ``{goal}`` in templates is replaced with the actual user goal at plan-build time.
 
 _PLAN_TEMPLATES: dict[str, list[tuple[str, str, str, TaskPriority, int]]] = {
+    "software_development": [
+        (
+            "researcher",
+            "Analyse requirements and technical scope",
+            "Investigate technical requirements, define the problem space, assess "
+            "existing code or systems, and produce a scoped specification for: {goal}",
+            TaskPriority.HIGH,
+            30,
+        ),
+        (
+            "developer",
+            "Implement the solution",
+            "Write, test, and document the code or configuration required to "
+            "fully address: {goal}",
+            TaskPriority.CRITICAL,
+            120,
+        ),
+        (
+            "developer",
+            "Review, refactor, and verify",
+            "Review the implementation for correctness, performance, and style; "
+            "refactor where needed; run or write tests to verify: {goal}",
+            TaskPriority.HIGH,
+            45,
+        ),
+        (
+            "ceo",
+            "Final review and sign-off",
+            "Review the completed implementation against acceptance criteria and "
+            "approve delivery for: {goal}",
+            TaskPriority.CRITICAL,
+            20,
+        ),
+    ],
     "website": [
         (
             "researcher",
@@ -395,8 +466,8 @@ class TaskPlanner:
             goal: The user goal string.
 
         Returns:
-            One of ``"website"``, ``"api"``, ``"ui"``, ``"research"``,
-            ``"marketing"``, or ``"unknown"``.
+            One of ``"software_development"``, ``"website"``, ``"api"``,
+            ``"ui"``, ``"research"``, ``"marketing"``, or ``"unknown"``.
         """
         return self._classify(goal.strip())
 

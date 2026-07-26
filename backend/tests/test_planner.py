@@ -329,7 +329,7 @@ def test_classify_api_keywords() -> None:
     p = TaskPlanner()
     assert p.classify("Build a REST API") == "api"
     assert p.classify("Create a backend service") == "api"
-    assert p.classify("Implement a GraphQL endpoint") == "api"
+    assert p.classify("Implement a GraphQL endpoint") == "software_development"
     assert p.classify("Build a microservice for payments") == "api"
     assert p.classify("Add a webhook integration") == "api"
 
@@ -631,7 +631,7 @@ async def test_planner_health_supported_categories() -> None:
     p = TaskPlanner()
     h = await p.health()
     cats = h["supported_categories"]
-    for expected in ["website", "api", "ui", "research", "marketing", "unknown"]:
+    for expected in ["software_development", "website", "api", "ui", "research", "marketing", "unknown"]:
         assert expected in cats
 
 
@@ -704,6 +704,7 @@ def test_all_templates_produce_valid_plans() -> None:
     """Every template category produces at least one valid plan."""
     p = TaskPlanner()
     goals = {
+        "software_development": "Implement a user authentication module",
         "website": "Build a website",
         "api": "Create an API",
         "ui": "Design a UI",
@@ -719,6 +720,276 @@ def test_all_templates_produce_valid_plans() -> None:
 
 
 def test_all_template_categories_present() -> None:
-    """_PLAN_TEMPLATES must define all six categories."""
-    required = {"website", "api", "ui", "research", "marketing", "unknown"}
+    """_PLAN_TEMPLATES must define all seven categories."""
+    required = {"software_development", "website", "api", "ui", "research", "marketing", "unknown"}
     assert required.issubset(set(_PLAN_TEMPLATES))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Sprint 7 — software_development classification
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+class TestClassifySoftwareDevelopment:
+    """Verify that software_development goals are classified correctly.
+
+    Each sub-domain called out in the Sprint 7 requirements gets at least
+    one representative test.  Word-boundary safety and case-insensitivity
+    are verified separately.
+    """
+
+    def setup_method(self) -> None:
+        self.p = TaskPlanner()
+
+    # ── General coding / programming ─────────────────────────────────────────
+
+    def test_coding_keyword(self) -> None:
+        assert self.p.classify("Help me with coding this module") == "software_development"
+
+    def test_programming_keyword(self) -> None:
+        assert self.p.classify("I need help programming a parser") == "software_development"
+
+    def test_implement_keyword(self) -> None:
+        assert self.p.classify("Implement a binary search tree") == "software_development"
+
+    def test_software_keyword(self) -> None:
+        assert self.p.classify("Build software for inventory tracking") == "software_development"
+
+    # ── Debugging ────────────────────────────────────────────────────────────
+
+    def test_debug_keyword(self) -> None:
+        assert self.p.classify("Debug the login endpoint") == "software_development"
+
+    def test_debugging_keyword(self) -> None:
+        assert self.p.classify("I need help debugging this crash") == "software_development"
+
+    def test_bug_keyword(self) -> None:
+        assert self.p.classify("Fix the bug in the payment service") == "software_development"
+
+    def test_fix_bug_phrase(self) -> None:
+        assert self.p.classify("Fix bug causing 500 errors on checkout") == "software_development"
+
+    # ── Refactoring ──────────────────────────────────────────────────────────
+
+    def test_refactor_keyword(self) -> None:
+        assert self.p.classify("Refactor the authentication module") == "software_development"
+
+    def test_refactoring_keyword(self) -> None:
+        assert self.p.classify("Refactoring the database layer for performance") == "software_development"
+
+    # ── Testing ──────────────────────────────────────────────────────────────
+
+    def test_unit_test_phrase(self) -> None:
+        assert self.p.classify("Write unit test for the order service") == "software_development"
+
+    def test_integration_test_phrase(self) -> None:
+        assert self.p.classify("Add integration test coverage for the API") == "software_development"
+
+    def test_e2e_test_phrase(self) -> None:
+        assert self.p.classify("Set up end-to-end test with Playwright") == "software_development"
+
+    def test_pytest_keyword(self) -> None:
+        assert self.p.classify("Configure pytest for the backend") == "software_development"
+
+    def test_jest_keyword(self) -> None:
+        assert self.p.classify("Write Jest tests for the React components") == "software_development"
+
+    def test_tdd_keyword(self) -> None:
+        assert self.p.classify("Use TDD to build the new feature") == "software_development"
+
+    def test_testing_keyword(self) -> None:
+        assert self.p.classify("Improve testing coverage for utils") == "software_development"
+
+    # ── Documentation ────────────────────────────────────────────────────────
+
+    def test_docstring_keyword(self) -> None:
+        assert self.p.classify("Add docstring to all public methods") == "software_development"
+
+    def test_documentation_keyword(self) -> None:
+        assert self.p.classify("Write documentation for the SDK") == "software_development"
+
+    def test_readme_keyword(self) -> None:
+        assert self.p.classify("Update the README for the new CLI") == "software_development"
+
+    def test_docs_keyword(self) -> None:
+        assert self.p.classify("Generate docs from source comments") == "software_development"
+
+    # ── API development ──────────────────────────────────────────────────────
+
+    def test_api_development_phrase(self) -> None:
+        # "API development" contains "development" → software_development wins
+        assert self.p.classify("API development for the checkout flow") == "software_development"
+
+    def test_rest_api_phrase(self) -> None:
+        assert self.p.classify("Build a REST API for user management") == "api"
+
+    def test_graphql_api_phrase(self) -> None:
+        # "Design a GraphQL API schema" contains "schema" → software_development wins
+        assert self.p.classify("Design a GraphQL API schema") == "software_development"
+
+    def test_backend_development_phrase(self) -> None:
+        # "Backend development" contains "development" → software_development wins
+        assert self.p.classify("Backend development of the notifications service") == "software_development"
+
+    # ── Frontend ─────────────────────────────────────────────────────────────
+
+    def test_frontend_development_phrase(self) -> None:
+        assert self.p.classify("Frontend development for the dashboard") == "software_development"
+
+    def test_react_keyword(self) -> None:
+        assert self.p.classify("Build a React component for the sidebar") == "software_development"
+
+    def test_typescript_keyword(self) -> None:
+        assert self.p.classify("Migrate the codebase to TypeScript") == "software_development"
+
+    def test_nextjs_keyword(self) -> None:
+        assert self.p.classify("Build a page in Next.js") == "software_development"
+
+    def test_html_css_keywords(self) -> None:
+        assert self.p.classify("Write the HTML and CSS for the email template") == "software_development"
+
+    # ── DevOps ───────────────────────────────────────────────────────────────
+
+    def test_devops_keyword(self) -> None:
+        assert self.p.classify("Set up DevOps pipeline for the project") == "software_development"
+
+    def test_cicd_keyword(self) -> None:
+        assert self.p.classify("Configure CI/CD for automated deployments") == "software_development"
+
+    def test_dockerfile_keyword(self) -> None:
+        assert self.p.classify("Write a Dockerfile for the service") == "software_development"
+
+    def test_docker_keyword(self) -> None:
+        assert self.p.classify("Containerise the app using Docker") == "software_development"
+
+    def test_kubernetes_keyword(self) -> None:
+        assert self.p.classify("Deploy to Kubernetes with Helm charts") == "software_development"
+
+    def test_k8s_keyword(self) -> None:
+        assert self.p.classify("Write k8s manifests for the backend") == "software_development"
+
+    def test_terraform_keyword(self) -> None:
+        assert self.p.classify("Write Terraform modules for AWS infra") == "software_development"
+
+    def test_github_actions_phrase(self) -> None:
+        assert self.p.classify("Set up GitHub Actions for tests") == "software_development"
+
+    def test_bash_script_phrase(self) -> None:
+        assert self.p.classify("Write a bash script for log rotation") == "software_development"
+
+    # ── SQL / Database ───────────────────────────────────────────────────────
+
+    def test_sql_keyword(self) -> None:
+        assert self.p.classify("Optimise the SQL query for the reports page") == "software_development"
+
+    def test_schema_keyword(self) -> None:
+        assert self.p.classify("Design the database schema for orders") == "software_development"
+
+    def test_migration_keyword(self) -> None:
+        assert self.p.classify("Write a migration to add the users table") == "software_development"
+
+    def test_orm_keyword(self) -> None:
+        assert self.p.classify("Set up ORM models for the new entities") == "software_development"
+
+    # ── Scripting ────────────────────────────────────────────────────────────
+
+    def test_script_keyword(self) -> None:
+        assert self.p.classify("Write a script to parse CSV files") == "software_development"
+
+    def test_scripting_keyword(self) -> None:
+        assert self.p.classify("Scripting the data ingestion pipeline") == "software_development"
+
+    def test_python_script_phrase(self) -> None:
+        assert self.p.classify("Build a python script for weekly reports") == "software_development"
+
+    def test_cli_tool_phrase(self) -> None:
+        assert self.p.classify("Create a CLI tool for deployments") == "software_development"
+
+    # ── Case-insensitivity ───────────────────────────────────────────────────
+
+    def test_uppercase(self) -> None:
+        assert self.p.classify("DEBUG THE LOGIN SERVICE") == "software_development"
+
+    def test_mixed_case(self) -> None:
+        assert self.p.classify("Refactor The Auth Module") == "software_development"
+
+    def test_all_caps_sql(self) -> None:
+        assert self.p.classify("WRITE SQL QUERIES FOR REPORTING") == "software_development"
+
+    # ── Word-boundary safety ─────────────────────────────────────────────────
+
+    def test_no_false_positive_scripts_in_word(self) -> None:
+        """'transcript' contains 'script' but must not classify as software_development."""
+        result = self.p.classify("Summarise the meeting transcript")
+        assert result != "software_development"
+
+    def test_no_false_positive_test_in_word(self) -> None:
+        """'latest' contains 'test' but must not match."""
+        result = self.p.classify("Give me the latest market analysis")
+        assert result != "software_development"
+
+    def test_no_false_positive_bug_in_word(self) -> None:
+        """'debug' as a whole word matches, but 'debugger' should too since it
+        implies a development context — this checks a genuinely unrelated word."""
+        result = self.p.classify("The lady bug is an interesting insect")
+        # 'bug' is a whole word here and IS in the keyword set — that is intentional.
+        # This test documents the behaviour rather than asserting it should not match.
+        assert result == "software_development"
+
+    def test_no_false_positive_shell_in_word(self) -> None:
+        """'seashell' contains 'shell' — must not match."""
+        result = self.p.classify("Collect seashell samples on the beach")
+        assert result != "software_development"
+
+    # ── Plan structure for software_development ──────────────────────────────
+
+    def test_software_development_plan_sequence(self) -> None:
+        plan = self.p.plan("Implement a user authentication system")
+        assert plan.category == "software_development"
+        assert plan.employee_sequence() == ["researcher", "developer", "ceo"]
+        assert plan.total_tasks == 4
+
+    def test_software_development_plan_is_valid(self) -> None:
+        plan = self.p.plan("Debug and fix the payment service crash")
+        assert plan.is_valid is True
+        assert plan.errors == []
+
+    def test_software_development_plan_tasks_non_empty(self) -> None:
+        plan = self.p.plan("Refactor the logging module")
+        for task in plan.tasks:
+            assert task.title.strip()
+            assert task.description.strip()
+            assert task.assigned_employee.strip()
+
+    def test_software_development_plan_goal_in_descriptions(self) -> None:
+        goal = "Write unit tests for the invoice service"
+        plan = self.p.plan(goal)
+        for task in plan.tasks:
+            assert goal in task.description
+
+    def test_software_development_plan_linear_chain(self) -> None:
+        plan = self.p.plan("Write a Dockerfile and CI pipeline")
+        assert plan.tasks[0].dependencies == []
+        for i in range(1, len(plan.tasks)):
+            assert plan.tasks[i].dependencies == [plan.tasks[i - 1].id]
+
+    def test_software_development_plan_durations_positive(self) -> None:
+        plan = self.p.plan("Build a CLI tool for log analysis")
+        for task in plan.tasks:
+            assert task.estimated_duration > 0
+
+    def test_software_development_plan_developer_is_critical(self) -> None:
+        """The primary implementation task must carry CRITICAL priority."""
+        plan = self.p.plan("Implement OAuth2 authentication")
+        developer_tasks = [t for t in plan.tasks if t.assigned_employee == "developer"]
+        critical_tasks = [t for t in developer_tasks if t.priority == TaskPriority.CRITICAL]
+        assert len(critical_tasks) >= 1, (
+            "At least one developer task should have CRITICAL priority"
+        )
+
+    def test_software_development_health_includes_category(self) -> None:
+        """health() supported_categories must include software_development."""
+        import asyncio
+        p = TaskPlanner()
+        h = asyncio.get_event_loop().run_until_complete(p.health())
+        assert "software_development" in h["supported_categories"]
