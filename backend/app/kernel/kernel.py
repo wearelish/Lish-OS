@@ -47,6 +47,7 @@ from app.kernel.orchestrator import Orchestrator
 from app.kernel.registry import ComponentRegistry
 
 if TYPE_CHECKING:
+    from app.collaboration.collaboration_manager import CollaborationManager
     from app.conversation.service import ConversationService
     from app.employees.base_employee import BaseEmployee
     from app.employees.dispatcher import TaskDispatcher
@@ -54,6 +55,7 @@ if TYPE_CHECKING:
     from app.employees.employee_registry import EmployeeRegistry
     from app.employees.executor import TaskExecutor
     from app.employees.planner import TaskPlanner
+    from app.engineering.engineering_manager import EngineeringManager
     from app.memory.memory_manager import MemoryManager
     from app.memory.memory_provider import BaseMemoryProvider
     from app.runtime.runtime import BaseRuntime
@@ -84,6 +86,8 @@ class Kernel:
         self._task_dispatcher: TaskDispatcher | None = None
         self._task_executor: TaskExecutor | None = None
         self._result_aggregator: Any | None = None
+        self._collaboration_manager: CollaborationManager | None = None
+        self._engineering_manager: "EngineeringManager | None" = None
 
         # Component registries (populated before subsystems are started)
         self._pending_runtimes: ComponentRegistry[Any] = ComponentRegistry("runtime")
@@ -258,6 +262,28 @@ class Kernel:
         await self._lifecycle.transition("result_aggregator", ComponentState.RUNNING)
         self._orchestrator.set_result_aggregator(self._result_aggregator)
 
+        # 14. CollaborationManager — multi-agent collaboration engine
+        from app.collaboration.collaboration_manager import CollaborationManager
+
+        self._collaboration_manager = CollaborationManager(
+            employee_manager=self._employee_manager,
+            task_planner=self._task_planner,
+            memory_manager=self._memory_manager,
+        )
+        self._lifecycle.register("collaboration_manager")
+        await self._lifecycle.transition("collaboration_manager", ComponentState.INITIALIZING)
+        await self._lifecycle.transition("collaboration_manager", ComponentState.RUNNING)
+
+        # 15. EngineeringManager — autonomous software engineering engine
+        self._engineering_manager = EngineeringManager(
+            task_planner=self._task_planner,
+            collaboration_manager=self._collaboration_manager,
+            memory_manager=self._memory_manager,
+        )
+        self._lifecycle.register("engineering_manager")
+        await self._lifecycle.transition("engineering_manager", ComponentState.INITIALIZING)
+        await self._lifecycle.transition("engineering_manager", ComponentState.RUNNING)
+
         self._initialized = True
         logger.info("kernel initialized — all subsystems running")
 
@@ -271,6 +297,16 @@ class Kernel:
             return
 
         logger.info("kernel shutting down")
+
+        if self._engineering_manager is not None:
+            await self._lifecycle.transition("engineering_manager", ComponentState.STOPPING)
+            await self._lifecycle.transition("engineering_manager", ComponentState.STOPPED)
+            self._engineering_manager = None
+
+        if self._collaboration_manager is not None:
+            await self._lifecycle.transition("collaboration_manager", ComponentState.STOPPING)
+            await self._lifecycle.transition("collaboration_manager", ComponentState.STOPPED)
+            self._collaboration_manager = None
 
         if self._task_executor is not None:
             await self._lifecycle.transition("task_executor", ComponentState.STOPPING)
@@ -421,6 +457,16 @@ class Kernel:
             if self._task_executor else {}
         )
 
+        collaboration_health = (
+            await self._collaboration_manager.health()
+            if self._collaboration_manager else {}
+        )
+
+        engineering_health = (
+            await self._engineering_manager.health()
+            if self._engineering_manager else {}
+        )
+
         return {
             "status": "healthy" if all_running else "degraded",
             "initialized": self._initialized,
@@ -434,6 +480,8 @@ class Kernel:
             "planner": planner_health,
             "dispatcher": dispatcher_health,
             "executor": executor_health,
+            "collaboration": collaboration_health,
+            "engineering": engineering_health,
         }
 
     # ── Accessors ─────────────────────────────────────────────────────────────
@@ -492,6 +540,16 @@ class Kernel:
     def result_aggregator(self) -> Any:
         """The ResultAggregator, or ``None`` if not yet initialized."""
         return self._result_aggregator
+
+    @property
+    def collaboration_manager(self) -> "CollaborationManager | None":
+        """The CollaborationManager, or ``None`` if not yet initialized."""
+        return self._collaboration_manager
+
+    @property
+    def engineering_manager(self) -> "EngineeringManager | None":
+        """The EngineeringManager, or ``None`` if not yet initialized."""
+        return self._engineering_manager
 
     @property
     def is_initialized(self) -> bool:

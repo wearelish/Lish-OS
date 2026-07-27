@@ -991,5 +991,5 @@ class TestClassifySoftwareDevelopment:
         """health() supported_categories must include software_development."""
         import asyncio
         p = TaskPlanner()
-        h = asyncio.get_event_loop().run_until_complete(p.health())
+        h = asyncio.run(p.health())
         assert "software_development" in h["supported_categories"]

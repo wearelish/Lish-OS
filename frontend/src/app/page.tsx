@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { TaskInput } from "@/components/TaskInput";
 import {
@@ -152,6 +153,36 @@ export default function WorkspacePage() {
                    bg-gray-950/80 sticky top-0 z-20"
       >
         <Logo />
+          <nav className="flex items-center gap-1">
+            <span className="px-3 py-1.5 rounded-lg text-xs font-medium
+                             bg-white/8 text-white">
+              Workspace
+            </span>
+            <Link href="/repository"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium
+                             text-gray-400 hover:text-white hover:bg-white/8
+                             transition-colors">
+              Repository
+            </Link>
+            <Link href="/memory"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium
+                             text-gray-400 hover:text-white hover:bg-white/8
+                             transition-colors">
+              Memory
+            </Link>
+            <Link href="/collaboration"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium
+                             text-gray-400 hover:text-white hover:bg-white/8
+                             transition-colors">
+              Collaboration
+            </Link>
+            <Link href="/engineering"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium
+                             text-gray-400 hover:text-white hover:bg-white/8
+                             transition-colors">
+              Engineering
+            </Link>
+          </nav>
         <div className="flex items-center gap-2 text-xs text-gray-500">
           <span className="inline-block h-2 w-2 rounded-full bg-emerald-500
                            shadow-sm shadow-emerald-500/60" />
