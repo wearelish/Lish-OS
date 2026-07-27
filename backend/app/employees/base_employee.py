@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from app.memory.memory_manager import MemoryManager
     from app.prompts.prompt_manager import PromptManager
     from app.runtime.runtime_manager import RuntimeManager
+    from app.tools.base_tool import ToolExecutionResult
     from app.tools.tool_manager import ToolManager
 
 logger = get_logger(__name__)
@@ -318,6 +319,7 @@ class BaseEmployee(ABC):
         self._tasks_failed: int = 0
         self._created_at: datetime = datetime.now(timezone.utc)
         self._started_at: datetime | None = None
+        self._tool_executions: list[dict[str, Any]] = []  # accumulated per task
         self._logger = get_logger(
             f"{self.__class__.__module__}.{self.__class__.__name__}"
         )
@@ -506,11 +508,15 @@ class BaseEmployee(ABC):
         import time
         start_ns = time.monotonic_ns()
         self._state = EmployeeState.WORKING
+        self._tool_executions = []  # reset per-task execution log
         try:
             await self._before_execute(ctx)
             result = await self._execute(ctx)
             elapsed_ms = (time.monotonic_ns() - start_ns) / 1_000_000
             result.duration_ms = elapsed_ms
+            # Attach tool execution log to task result metadata
+            if self._tool_executions:
+                result.metadata["tool_executions"] = list(self._tool_executions)
             await self._after_execute(ctx, result)
             self._state = EmployeeState.IDLE
             self._tasks_run += 1
@@ -529,6 +535,8 @@ class BaseEmployee(ABC):
             result = TaskResult.failure(
                 task_id=ctx.task_id, error=str(exc), duration_ms=elapsed_ms
             )
+            if self._tool_executions:
+                result.metadata["tool_executions"] = list(self._tool_executions)
 
         self._logger.info(
             "employee task completed",
@@ -536,6 +544,112 @@ class BaseEmployee(ABC):
             task_id=ctx.task_id,
             success=result.success,
             duration_ms=round(result.duration_ms, 1),
+        )
+        return result
+
+    # ── Tool execution API ────────────────────────────────────────────────────
+
+    async def execute_tool(
+        self,
+        tool_name: str,
+        params: dict[str, Any] | None = None,
+        *,
+        ctx: "TaskContext | None" = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> "ToolExecutionResult":
+        """Execute a registered tool through the injected ToolManager.
+
+        This is the **only** way employees should invoke tools.  Direct
+        tool instantiation and execution are not permitted.
+
+        Execution flow:
+            1. Validate that ``tool_name`` is in ``ctx.tools_allowed``
+               (if a context is supplied and the allow-list is non-empty).
+            2. Delegate to :meth:`ToolManager.execute_tool` which performs
+               permission validation, timing, and structured error handling.
+            3. Record the execution summary in ``self._tool_executions`` so
+               it is attached to the :class:`TaskResult` when the task ends.
+            4. Log the outcome.
+
+        Always returns a :class:`ToolExecutionResult` — never raises.
+        Callers should inspect ``result.success`` and ``result.error``.
+
+        Args:
+            tool_name: Unique name of the tool to invoke.
+            params:    Raw input parameters for the tool.
+            ctx:       The current :class:`TaskContext`.  When supplied and
+                       its ``tools_allowed`` list is non-empty, ``tool_name``
+                       must be in that list or a denied result is returned
+                       immediately (before ToolManager permission checks).
+            metadata:  Optional caller metadata forwarded to the tool.
+
+        Returns:
+            :class:`~app.tools.base_tool.ToolExecutionResult` describing the
+            full outcome including timing, output, and any errors.
+        """
+        from app.tools.base_tool import ToolExecutionResult
+
+        # Guard: ToolManager must be injected
+        if self._tools is None:
+            self._logger.warning(
+                "execute_tool: no ToolManager injected",
+                employee=self.config.name,
+                tool=tool_name,
+            )
+            result = ToolExecutionResult(
+                tool_name=tool_name,
+                employee_type=self.employee_type,
+                success=False,
+                output="",
+                error="ToolManager is not available — tool execution is disabled.",
+                execution_time_ms=0.0,
+                permission_denied=False,
+            )
+            self._tool_executions.append(result.to_dict())
+            return result
+
+        # Guard: tool must be in the task's allow-list (if non-empty)
+        if ctx is not None and ctx.tools_allowed and tool_name not in ctx.tools_allowed:
+            self._logger.warning(
+                "execute_tool: tool not in task allow-list",
+                employee=self.config.name,
+                tool=tool_name,
+                allowed=ctx.tools_allowed,
+            )
+            result = ToolExecutionResult(
+                tool_name=tool_name,
+                employee_type=self.employee_type,
+                success=False,
+                output="",
+                error=(
+                    f"Tool '{tool_name}' is not in the task allow-list. "
+                    f"Allowed: {ctx.tools_allowed}"
+                ),
+                execution_time_ms=0.0,
+                permission_denied=True,
+            )
+            self._tool_executions.append(result.to_dict())
+            return result
+
+        # Delegate to ToolManager — handles permission, timing, and errors
+        result = await self._tools.execute_tool(
+            tool_name,
+            params,
+            employee_type=self.employee_type,
+            metadata=metadata,
+        )
+
+        # Record for task result metadata
+        self._tool_executions.append(result.to_dict())
+
+        self._logger.info(
+            "employee tool execution",
+            employee=self.config.name,
+            employee_type=self.employee_type,
+            tool=tool_name,
+            success=result.success,
+            execution_time_ms=round(result.execution_time_ms, 1),
+            permission_denied=result.permission_denied,
         )
         return result
 

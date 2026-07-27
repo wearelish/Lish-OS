@@ -65,7 +65,7 @@ class DesignerEmployee(BaseEmployee):
     """
 
     employee_type: str = "designer"
-    default_model: str = "llama3:8b"
+    default_model: str = "qwen2.5-coder:7b"
     description: str = (
         "Senior UX/UI Designer responsible for user experience, interface "
         "design, and maintaining the Lish OS design system."

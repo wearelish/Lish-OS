@@ -180,6 +180,13 @@ class DispatchSummary:
         plan_goal:         The original user goal string.
         results:           Ordered list of per-task dispatch results.
         dispatched_at:     UTC timestamp when the dispatch began.
+        run_context:       Plan-level caller context forwarded from the
+                           Orchestrator and threaded through to the executor.
+                           Contains at minimum the keys produced by the
+                           Orchestrator: ``session_id``, ``tools_allowed``,
+                           and ``metadata`` (from ``Instruction.metadata``).
+                           Defaults to empty dict when dispatched outside
+                           the Orchestrator (e.g. in tests).
         is_fully_dispatched: ``True`` if every task was DISPATCHED.
         errors:            Summary of all dispatch errors.
     """
@@ -190,6 +197,7 @@ class DispatchSummary:
     dispatched_at: datetime = field(
         default_factory=lambda: datetime.now(timezone.utc)
     )
+    run_context: dict[str, Any] = field(default_factory=dict)
 
     # ── Derived properties ────────────────────────────────────────────────────
 
@@ -251,6 +259,7 @@ class DispatchSummary:
             "errors": [e.to_dict() for e in self.errors],
             "results": [r.to_dict() for r in self.results],
             "dispatched_at": self.dispatched_at.isoformat(),
+            "run_context": self.run_context,
         }
 
     def __repr__(self) -> str:
@@ -315,7 +324,11 @@ class TaskDispatcher:
 
     # ── Public API ────────────────────────────────────────────────────────────
 
-    def dispatch(self, plan: ExecutionPlan) -> DispatchSummary:
+    def dispatch(
+        self,
+        plan: ExecutionPlan,
+        run_context: dict[str, Any] | None = None,
+    ) -> DispatchSummary:
         """Dispatch all tasks in an ExecutionPlan.
 
         Steps for each task:
@@ -328,7 +341,12 @@ class TaskDispatcher:
         all tasks are SKIPPED with a plan-level error.
 
         Args:
-            plan: The :class:`ExecutionPlan` to dispatch.
+            plan:        The :class:`ExecutionPlan` to dispatch.
+            run_context: Optional plan-level caller context (session_id,
+                         tools_allowed, metadata) passed through from the
+                         Orchestrator.  Stored on the returned
+                         :class:`DispatchSummary` and forwarded to the
+                         executor.  Defaults to an empty dict.
 
         Returns:
             A :class:`DispatchSummary` with one result per task.
@@ -341,7 +359,11 @@ class TaskDispatcher:
             is_valid=plan.is_valid,
         )
 
-        summary = DispatchSummary(plan_id=plan.id, plan_goal=plan.goal)
+        summary = DispatchSummary(
+            plan_id=plan.id,
+            plan_goal=plan.goal,
+            run_context=dict(run_context) if run_context else {},
+        )
 
         # If the plan failed validation, skip all tasks
         if not plan.is_valid:

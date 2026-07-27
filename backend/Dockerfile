@@ -65,3 +65,19 @@ CMD ["sh", "-c", "uvicorn app.main:app \
     --workers ${BACKEND_WORKERS} \
     --proxy-headers \
     --forwarded-allow-ips='*'"]
+
+
+# ── Stage 3: test ─────────────────────────────────────────────
+# Inherits the complete production image unchanged.
+# The tests/ directory is NOT baked in — it is mounted at runtime
+# by docker-compose.test.yml, keeping the production image clean.
+# This stage is ONLY used by docker-compose.test.yml — it is never
+# pushed to a registry or deployed.
+FROM production AS test
+
+# Override the production CMD: run pytest against the tests/ directory.
+# pyproject.toml testpaths = ["tests"] is honoured automatically.
+# tests/ is provided via a bind mount in docker-compose.test.yml.
+# -p no:cacheprovider avoids permission errors writing .pytest_cache
+# as the non-root appuser.
+CMD ["python", "-m", "pytest", "--tb=short", "-v", "-p", "no:cacheprovider"]

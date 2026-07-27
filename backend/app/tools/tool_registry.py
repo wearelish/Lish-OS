@@ -173,6 +173,65 @@ class ToolRegistry:
         """Return all registered tools."""
         return list(self._tools.values())
 
+    def capabilities(self) -> list["ToolCapability"]:
+        """Return a :class:`~app.tools.tool_capability.ToolCapability` for every
+        registered tool.
+
+        Tools that define a ``capability`` class attribute return it directly.
+        All others receive an auto-generated capability derived from their
+        ``name``, ``description``, ``category``, and ``tags``.
+
+        Returns:
+            List of :class:`ToolCapability` instances, one per registered tool.
+        """
+        from app.tools.tool_capability import (
+            EstimatedCost,
+            EstimatedSpeed,
+            InputType,
+            OutputType,
+            ToolCapability,
+        )
+        result: list[ToolCapability] = []
+        for tool in self._tools.values():
+            # Prefer an explicitly declared capability attribute
+            cap = getattr(tool, "capability", None)
+            if isinstance(cap, ToolCapability):
+                result.append(cap)
+            else:
+                # Auto-generate from BaseTool metadata
+                result.append(
+                    ToolCapability(
+                        name=tool.name,
+                        description=tool.description,
+                        capabilities=[tool.category],
+                        supported_inputs=[InputType.PARAMETERS],
+                        supported_outputs=[OutputType.TEXT],
+                        keywords=sorted({tool.name, tool.category} | set(tool.tags)),
+                        priority=5,
+                        estimated_cost=EstimatedCost.UNKNOWN,
+                        estimated_speed=EstimatedSpeed.UNKNOWN,
+                    )
+                )
+        return result
+
+    def capability_for(self, name: str) -> "ToolCapability":
+        """Return the :class:`~app.tools.tool_capability.ToolCapability` for a
+        specific tool.
+
+        Args:
+            name: Unique tool name.
+
+        Returns:
+            :class:`ToolCapability` for the named tool.
+
+        Raises:
+            KeyError: If the tool is not registered.
+        """
+        # Ensure tool exists (raises KeyError if not)
+        _ = self.get(name)
+        caps = {c.name: c for c in self.capabilities()}
+        return caps[name]
+
     def __len__(self) -> int:
         return len(self._tools)
 

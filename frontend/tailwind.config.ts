@@ -6,11 +6,12 @@ const config: Config = {
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
   ],
+  darkMode: "class",
   theme: {
     extend: {
       colors: {
         brand: {
-          50: "#f0f4ff",
+          50:  "#f0f4ff",
           100: "#dce6ff",
           200: "#b9cdff",
           300: "#85a8ff",
@@ -24,8 +25,17 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
-        mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
+        sans: ["system-ui", "sans-serif"],
+        mono: ["ui-monospace", "monospace"],
+      },
+      animation: {
+        "pulse-soft": "pulse-soft 2s cubic-bezier(0.4,0,0.6,1) infinite",
+      },
+      keyframes: {
+        "pulse-soft": {
+          "0%, 100%": { opacity: "1" },
+          "50%":       { opacity: "0.6" },
+        },
       },
     },
   },
