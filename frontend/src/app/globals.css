@@ -2,22 +2,49 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #0f0f0f;
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: dark;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-gray-950 text-gray-100;
   }
 }
 
-body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@layer components {
+  .glass-panel {
+    @apply rounded-2xl border border-white/8 bg-white/4 backdrop-blur-md;
+  }
+}
+
+@layer utilities {
+  .bg-white\/3  { background-color: rgb(255 255 255 / 0.03); }
+  .bg-white\/4  { background-color: rgb(255 255 255 / 0.04); }
+  .bg-white\/5  { background-color: rgb(255 255 255 / 0.05); }
+  .border-white\/8  { border-color: rgb(255 255 255 / 0.08); }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+  }
+  .scrollbar-track-transparent {
+    scrollbar-color: transparent transparent;
+  }
+  .scrollbar-thumb-white\/10 {
+    scrollbar-color: rgb(255 255 255 / 0.1) transparent;
+  }
+
+  @keyframes pulse-soft {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.6; }
+  }
+  .animate-pulse-soft {
+    animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
 }

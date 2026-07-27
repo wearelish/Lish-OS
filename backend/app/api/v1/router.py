@@ -5,7 +5,7 @@ Mount order determines OpenAPI tag order in the docs UI.
 
 from fastapi import APIRouter
 
-from app.api.v1 import chat, employees, health, kernel, workforce
+from app.api.v1 import chat, employees, health, kernel, task, workforce
 
 router = APIRouter(prefix="/v1")
 
@@ -21,3 +21,6 @@ router.include_router(chat.router)        # POST /api/v1/chat, GET /api/v1/chat/
 
 # ── Workforce ──────────────────────────────────────────────────
 router.include_router(workforce.router)   # POST /api/v1/workforce/execute
+
+# ── Task (MVP UI) ───────────────────────────────────────────────
+router.include_router(task.router)        # POST/GET /api/v1/task/*
