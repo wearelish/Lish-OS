@@ -391,3 +391,70 @@ class ResultAggregator:
             for t in failed
         ]
         return "; ".join(parts)
+
+
+# ── Workflow aggregation extension ─────────────────────────────────────────────
+# Appended in Sprint 10B — additive only, no existing methods changed.
+
+    def aggregate_with_workflow(
+        self,
+        exec_summary: Any,
+        workflow_result: Any,
+        plan_goal: str = "",
+        plan_metadata: dict[str, Any] | None = None,
+    ) -> "AggregatedResult":
+        """Aggregate an ExecutionSummary together with a WorkflowResult.
+
+        Calls :meth:`aggregate` for the base result, then merges workflow
+        metadata into :attr:`AggregatedResult.metadata` under the
+        ``"workflow"`` key.  The existing response format is preserved.
+
+        Args:
+            exec_summary:    An :class:`~app.employees.executor.ExecutionSummary`.
+            workflow_result: A :class:`~app.workflows.workflow_executor.WorkflowResult`.
+            plan_goal:       The original user goal string.
+            plan_metadata:   Optional ExecutionPlan metadata.
+
+        Returns:
+            An :class:`AggregatedResult` enriched with workflow metadata.
+        """
+        result = self.aggregate(exec_summary, plan_goal, plan_metadata)
+        result.metadata["workflow"] = self._build_workflow_metadata(workflow_result)
+        return result
+
+    @staticmethod
+    def _build_workflow_metadata(workflow_result: Any) -> dict[str, Any]:
+        """Extract summary metadata from a WorkflowResult.
+
+        Args:
+            workflow_result: A
+                :class:`~app.workflows.workflow_executor.WorkflowResult`.
+
+        Returns:
+            A dict with total_steps, completed_steps, failed_steps,
+            skipped_steps, total_duration_ms, tool_usage, error_summary,
+            and a per_step list.
+        """
+        per_step = []
+        for step in workflow_result.steps:
+            per_step.append({
+                "step_id": step.step_id,
+                "tool_name": step.tool_name,
+                "status": step.status.name,
+                "attempts": step.attempts,
+                "duration_ms": step.duration_ms,
+                "error": step.error,
+                "reason": step.reason,
+            })
+        return {
+            "plan_id": workflow_result.plan_id,
+            "is_successful": workflow_result.is_successful,
+            "total_steps": workflow_result.total_steps,
+            "completed_steps": workflow_result.completed_steps,
+            "failed_steps": workflow_result.failed_steps,
+            "skipped_steps": workflow_result.skipped_steps,
+            "total_duration_ms": round(workflow_result.total_duration_ms, 1),
+            "tool_usage": workflow_result.tool_usage,
+            "error_summary": workflow_result.error_summary,
+            "per_step": per_step,
+        }
