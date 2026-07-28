@@ -92,6 +92,7 @@ class Kernel:
         self._engineering_manager: "EngineeringManager | None" = None
         self._git_manager: "GitManager | None" = None
         self._github_manager: "GitHubManager | None" = None
+        self._review_manager: Any | None = None
 
         # Component registries (populated before subsystems are started)
         self._pending_runtimes: ComponentRegistry[Any] = ComponentRegistry("runtime")
@@ -321,6 +322,16 @@ class Kernel:
         # execute the full push → PR workflow.
         self._engineering_manager.set_github_manager(self._github_manager)
 
+        # 18. ReviewEngineManager — Autonomous Review Engine (Sprint 20)
+        from app.review_engine.review_manager import ReviewEngineManager
+
+        self._review_manager = ReviewEngineManager(
+            github_client=self._github_manager._client,
+        )
+        self._lifecycle.register("review_manager")
+        await self._lifecycle.transition("review_manager", ComponentState.INITIALIZING)
+        await self._lifecycle.transition("review_manager", ComponentState.RUNNING)
+
         self._initialized = True
         logger.info("kernel initialized — all subsystems running")
 
@@ -334,6 +345,11 @@ class Kernel:
             return
 
         logger.info("kernel shutting down")
+
+        if self._review_manager is not None:
+            await self._lifecycle.transition("review_manager", ComponentState.STOPPING)
+            await self._lifecycle.transition("review_manager", ComponentState.STOPPED)
+            self._review_manager = None
 
         if self._engineering_manager is not None:
             await self._lifecycle.transition("engineering_manager", ComponentState.STOPPING)
@@ -524,6 +540,11 @@ class Kernel:
             if self._github_manager else {}
         )
 
+        review_health = (
+            await self._review_manager.health()
+            if self._review_manager else {}
+        )
+
         return {
             "status": "healthy" if all_running else "degraded",
             "initialized": self._initialized,
@@ -541,6 +562,7 @@ class Kernel:
             "engineering": engineering_health,
             "git": git_health,
             "github": github_health,
+            "review": review_health,
         }
 
     # ── Accessors ─────────────────────────────────────────────────────────────
@@ -619,6 +641,11 @@ class Kernel:
     def github_manager(self) -> "GitHubManager | None":
         """The GitHubManager, or ``None`` if not yet initialized."""
         return self._github_manager
+
+    @property
+    def review_manager(self) -> Any:
+        """The ReviewEngineManager, or ``None`` if not yet initialized."""
+        return self._review_manager
 
     @property
     def is_initialized(self) -> bool:
