@@ -11,6 +11,7 @@ from app.api.v1 import (
     employees,
     engineering,
     git,
+    github,
     health,
     kernel,
     memory,
@@ -51,3 +52,6 @@ router.include_router(engineering.router)   # POST/GET /api/v1/engineering/*
 
 # ── Git & Pull Request Engine (Sprint 18) ──────────────────────
 router.include_router(git.router)           # POST/GET /api/v1/git/*
+
+# ── GitHub Pull Request Engine (Sprint 19) ─────────────────────
+router.include_router(github.router)        # POST/PATCH/GET /api/v1/github/*
