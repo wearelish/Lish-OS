@@ -49,6 +49,8 @@ from app.engineering.validation_engine import ValidationEngine
 if TYPE_CHECKING:
     from app.collaboration.collaboration_manager import CollaborationManager
     from app.employees.planner import TaskPlanner
+    from app.git_engine.git_manager import GitManager
+    from app.github_engine.github_manager import GitHubManager
     from app.knowledge.manager import KnowledgeMemoryManager
     from app.memory.memory_manager import MemoryManager
 
@@ -75,12 +77,15 @@ class EngineeringManager:
         memory_manager: MemoryManager | None = None,
         knowledge_manager: KnowledgeMemoryManager | None = None,
         project_root: str | None = None,
+        git_manager: GitManager | None = None,
     ) -> None:
         self._task_planner = task_planner
         self._collaboration_manager = collaboration_manager
         self._memory_manager = memory_manager
         self._knowledge_manager = knowledge_manager
         self._project_root = project_root
+        self._git_manager = git_manager
+        self._github_manager: GitHubManager | None = None
 
         self._sessions: dict[str, EngineeringSession] = {}
         self._interpreter = GoalInterpreter()
@@ -176,7 +181,261 @@ class EngineeringManager:
             "active_sessions": sum(
                 1 for s in self._sessions.values() if not s.is_terminal
             ),
+            "git_engine": self._git_manager is not None,
         }
+
+    # ── Git Engine integration ─────────────────────────────────────────────
+
+    async def create_branch(
+        self,
+        repository: str,
+        branch: str,
+        *,
+        from_branch: str | None = None,
+    ) -> dict[str, Any]:
+        """Ask the Git Engine to create a new branch.
+
+        Args:
+            repository:  Path to the repository root.
+            branch:      New branch name.
+            from_branch: Base ref.  Defaults to HEAD.
+
+        Returns:
+            Serialised :class:`~app.git_engine.models.BranchResult` dict,
+            or an error dict when the Git Engine is unavailable.
+        """
+        if self._git_manager is None:
+            return {
+                "success": False,
+                "error": "Git Engine not available.",
+                "branch": branch,
+            }
+        result = await self._git_manager.create_and_checkout(
+            repository, branch, from_branch=from_branch
+        )
+        return result.to_dict()
+
+    async def generate_diff(self, repository: str) -> dict[str, Any]:
+        """Ask the Git Engine to generate a full diff of all changes.
+
+        Args:
+            repository: Path to the repository root.
+
+        Returns:
+            Serialised :class:`~app.git_engine.models.DiffResult` dict,
+            or an error dict when the Git Engine is unavailable.
+        """
+        if self._git_manager is None:
+            return {
+                "is_empty": True,
+                "error": "Git Engine not available.",
+                "content": "",
+            }
+        result = await self._git_manager.generate_diff(repository, diff_type="full")
+        return result.to_dict()
+
+    async def prepare_commit(
+        self, repository: str, message: str | None = None
+    ) -> dict[str, Any]:
+        """Ask the Git Engine to generate a commit message.
+
+        Does **not** execute the commit.  Call :meth:`commit_changes` to
+        actually commit.
+
+        Args:
+            repository: Path to the repository root.
+            message:    Explicit message.  Auto-generated when ``None``.
+
+        Returns:
+            ``{"message": str}`` dict.
+        """
+        if self._git_manager is None:
+            return {"message": message or "chore: update repository"}
+        if not message:
+            message = await self._git_manager.prepare_commit_message(repository)
+        return {"message": message}
+
+    async def commit_changes(
+        self,
+        repository: str,
+        message: str = "",
+        *,
+        author_name: str = "",
+        author_email: str = "",
+    ) -> dict[str, Any]:
+        """Ask the Git Engine to commit all staged changes.
+
+        Args:
+            repository:   Path to the repository root.
+            message:      Commit message.  Auto-generated when empty.
+            author_name:  Override author name.
+            author_email: Override author email.
+
+        Returns:
+            Serialised :class:`~app.git_engine.models.CommitResult` dict,
+            or an error dict when the Git Engine is unavailable.
+        """
+        if self._git_manager is None:
+            return {
+                "success": False,
+                "error": "Git Engine not available.",
+                "hash": "",
+            }
+        result = await self._git_manager.prepare_commit(repository, message or None)
+        return result.to_dict()
+
+    def set_github_manager(self, github_manager: "GitHubManager") -> None:
+        """Inject the GitHubManager after construction.
+
+        Called by the Kernel after both the EngineeringManager and the
+        GitHubManager have been initialised.
+
+        Args:
+            github_manager: Live :class:`GitHubManager` instance.
+        """
+        self._github_manager = github_manager
+
+    async def push_branch(
+        self,
+        repository: str,
+        branch: str,
+        *,
+        remote: str = "origin",
+    ) -> dict[str, Any]:
+        """Push a local branch to the configured remote.
+
+        Delegates to the GitHub Engine.  Returns a structured error dict
+        when the GitHub Engine is unavailable rather than raising.
+
+        Args:
+            repository: Absolute path to the local repository root.
+            branch:     Branch name to push.
+            remote:     Remote name (default ``"origin"``).
+
+        Returns:
+            Serialised :class:`~app.github_engine.models.PushResult` dict,
+            or an error dict when the GitHub Engine is unavailable.
+        """
+        if self._github_manager is None:
+            return {
+                "success": False,
+                "error": "GitHub Engine not available.",
+                "branch": branch,
+                "remote": remote,
+                "commit_hash": "",
+            }
+        try:
+            result = await self._github_manager.push_branch(
+                repository, branch, remote=remote
+            )
+            return result.to_dict()
+        except Exception as exc:
+            return {
+                "success": False,
+                "error": str(exc),
+                "branch": branch,
+                "remote": remote,
+                "commit_hash": "",
+            }
+
+    async def open_pull_request(
+        self,
+        owner: str,
+        repository_name: str,
+        *,
+        repository_path: str = "",
+        head: str,
+        base: str,
+        title_override: str = "",
+        preamble: str = "",
+        draft: bool = False,
+    ) -> dict[str, Any]:
+        """Push the head branch then open a pull request.
+
+        This is the high-level Engineering integration point.  It
+        combines ``push_branch`` (via GitHubManager) with
+        ``create_pull_request`` to complete the full delivery workflow::
+
+            Create Branch → Generate Code → Run Tests
+            → Commit Changes → Push Branch → Create PR
+
+        The push step uses the ``repository_path`` for the local git push.
+        The PR step uses ``owner`` + ``repository_name`` for the GitHub API.
+
+        Args:
+            owner:            GitHub organisation or username.
+            repository_name:  Repository name on GitHub.
+            repository_path:  Absolute path to the local repository.
+                              Used to read commit history, diff, and push.
+            head:             Head branch (source of changes).
+            base:             Base branch (merge target, e.g. ``"main"``).
+            title_override:   Override the auto-generated PR title.
+            preamble:         Custom text prepended to the PR description.
+            draft:            Create as a draft PR.
+
+        Returns:
+            Serialised :class:`~app.github_engine.models.PullRequestResult`
+            dict, or an error dict when the GitHub Engine is unavailable.
+        """
+        if self._github_manager is None:
+            return {
+                "success": False,
+                "error": "GitHub Engine not available.",
+                "number": 0,
+                "url": "",
+            }
+
+        # Step 1: Push the branch
+        push_result = await self.push_branch(
+            repository_path or "", head, remote="origin"
+        )
+        if not push_result.get("success", False):
+            return {
+                "success": False,
+                "error": f"Push failed: {push_result.get('error', 'unknown')}",
+                "number": 0,
+                "url": "",
+                "push": push_result,
+            }
+
+        # Step 2: Load commit history and diff for PR body
+        commits = None
+        diff = None
+        if repository_path and self._git_manager is not None:
+            try:
+                commits = await self._git_manager.history(repository_path, limit=20)
+                diff_result = await self._git_manager.generate_diff(
+                    repository_path, diff_type="full"
+                )
+                diff = diff_result
+            except Exception:
+                pass  # non-fatal — PR will have minimal body
+
+        # Step 3: Create the pull request
+        try:
+            pr_result = await self._github_manager.create_pull_request(
+                owner,
+                repository_name,
+                head=head,
+                base=base,
+                commits=commits,
+                diff=diff,
+                title_override=title_override,
+                preamble=preamble,
+                draft=draft,
+                apply_labels=True,
+            )
+            result_dict = pr_result.to_dict()
+            result_dict["push"] = push_result
+            return result_dict
+        except Exception as exc:
+            return {
+                "success": False,
+                "error": str(exc),
+                "number": 0,
+                "url": "",
+                "push": push_result,
+            }
 
     # ── Session pipeline ──────────────────────────────────────────────────────
 

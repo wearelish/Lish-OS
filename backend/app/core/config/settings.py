@@ -80,6 +80,24 @@ class Settings(BaseSettings):
         description="Allowed CORS origins. Extend for production domains.",
     )
 
+    # ── GitHub (Sprint 19) ───────────────────────────────────────
+    github_token: str = Field(
+        default="",
+        description=(
+            "GitHub personal access token (classic) or fine-grained PAT. "
+            "Required for GitHub Pull Request Engine operations. "
+            "Set via GITHUB_TOKEN environment variable — never hard-code."
+        ),
+    )
+    project_root: str = Field(
+        default="",
+        description=(
+            "Absolute path to the default Git repository root. "
+            "Used by GitManager and GitHubManager when no per-request path "
+            "is supplied."
+        ),
+    )
+
     # ── Derived flags ────────────────────────────────────────────
     @property
     def is_production(self) -> bool:

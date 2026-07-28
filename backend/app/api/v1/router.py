@@ -10,10 +10,13 @@ from app.api.v1 import (
     collaboration,
     employees,
     engineering,
+    git,
+    github,
     health,
     kernel,
     memory,
     repository,
+    review,
     task,
     workforce,
 )
@@ -47,3 +50,12 @@ router.include_router(collaboration.router) # POST/GET /api/v1/collaboration/*
 
 # ── Autonomous Engineering Engine (Sprint 17) ──────────────────
 router.include_router(engineering.router)   # POST/GET /api/v1/engineering/*
+
+# ── Git & Pull Request Engine (Sprint 18) ──────────────────────
+router.include_router(git.router)           # POST/GET /api/v1/git/*
+
+# ── GitHub Pull Request Engine (Sprint 19) ─────────────────────
+router.include_router(github.router)        # POST/PATCH/GET /api/v1/github/*
+
+# ── Autonomous Review Engine (Sprint 20) ───────────────────────
+router.include_router(review.router)        # POST/GET /api/v1/review/*

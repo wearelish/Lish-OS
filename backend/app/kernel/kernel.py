@@ -56,6 +56,8 @@ if TYPE_CHECKING:
     from app.employees.executor import TaskExecutor
     from app.employees.planner import TaskPlanner
     from app.engineering.engineering_manager import EngineeringManager
+    from app.git_engine.git_manager import GitManager
+    from app.github_engine.github_manager import GitHubManager
     from app.memory.memory_manager import MemoryManager
     from app.memory.memory_provider import BaseMemoryProvider
     from app.runtime.runtime import BaseRuntime
@@ -88,6 +90,9 @@ class Kernel:
         self._result_aggregator: Any | None = None
         self._collaboration_manager: CollaborationManager | None = None
         self._engineering_manager: "EngineeringManager | None" = None
+        self._git_manager: "GitManager | None" = None
+        self._github_manager: "GitHubManager | None" = None
+        self._review_manager: Any | None = None
 
         # Component registries (populated before subsystems are started)
         self._pending_runtimes: ComponentRegistry[Any] = ComponentRegistry("runtime")
@@ -274,15 +279,58 @@ class Kernel:
         await self._lifecycle.transition("collaboration_manager", ComponentState.INITIALIZING)
         await self._lifecycle.transition("collaboration_manager", ComponentState.RUNNING)
 
-        # 15. EngineeringManager — autonomous software engineering engine
+        # 15. GitManager — Git & Pull Request Engine (Sprint 18)
+        from app.git_engine.git_manager import GitManager
+
+        self._git_manager = GitManager(
+            project_root=self._settings.project_root
+            if hasattr(self._settings, "project_root")
+            else None,
+        )
+        self._lifecycle.register("git_manager")
+        await self._lifecycle.transition("git_manager", ComponentState.INITIALIZING)
+        await self._lifecycle.transition("git_manager", ComponentState.RUNNING)
+
+        # 16. EngineeringManager — autonomous software engineering engine
         self._engineering_manager = EngineeringManager(
             task_planner=self._task_planner,
             collaboration_manager=self._collaboration_manager,
             memory_manager=self._memory_manager,
+            git_manager=self._git_manager,
         )
         self._lifecycle.register("engineering_manager")
         await self._lifecycle.transition("engineering_manager", ComponentState.INITIALIZING)
         await self._lifecycle.transition("engineering_manager", ComponentState.RUNNING)
+
+        # 17. GitHubManager — GitHub Pull Request Engine (Sprint 19)
+        from app.github_engine.github_manager import GitHubManager
+
+        def _github_token_provider() -> str:
+            """Read the GitHub token from settings at call time."""
+            settings = self._settings
+            token: str = getattr(settings, "github_token", "") or ""
+            return token
+
+        self._github_manager = GitHubManager(
+            token_provider=_github_token_provider,
+        )
+        self._lifecycle.register("github_manager")
+        await self._lifecycle.transition("github_manager", ComponentState.INITIALIZING)
+        await self._lifecycle.transition("github_manager", ComponentState.RUNNING)
+
+        # Wire the GitHub manager into the Engineering manager so it can
+        # execute the full push → PR workflow.
+        self._engineering_manager.set_github_manager(self._github_manager)
+
+        # 18. ReviewEngineManager — Autonomous Review Engine (Sprint 20)
+        from app.review_engine.review_manager import ReviewEngineManager
+
+        self._review_manager = ReviewEngineManager(
+            github_client=self._github_manager._client,
+        )
+        self._lifecycle.register("review_manager")
+        await self._lifecycle.transition("review_manager", ComponentState.INITIALIZING)
+        await self._lifecycle.transition("review_manager", ComponentState.RUNNING)
 
         self._initialized = True
         logger.info("kernel initialized — all subsystems running")
@@ -298,10 +346,25 @@ class Kernel:
 
         logger.info("kernel shutting down")
 
+        if self._review_manager is not None:
+            await self._lifecycle.transition("review_manager", ComponentState.STOPPING)
+            await self._lifecycle.transition("review_manager", ComponentState.STOPPED)
+            self._review_manager = None
+
         if self._engineering_manager is not None:
             await self._lifecycle.transition("engineering_manager", ComponentState.STOPPING)
             await self._lifecycle.transition("engineering_manager", ComponentState.STOPPED)
             self._engineering_manager = None
+
+        if self._github_manager is not None:
+            await self._lifecycle.transition("github_manager", ComponentState.STOPPING)
+            await self._lifecycle.transition("github_manager", ComponentState.STOPPED)
+            self._github_manager = None
+
+        if self._git_manager is not None:
+            await self._lifecycle.transition("git_manager", ComponentState.STOPPING)
+            await self._lifecycle.transition("git_manager", ComponentState.STOPPED)
+            self._git_manager = None
 
         if self._collaboration_manager is not None:
             await self._lifecycle.transition("collaboration_manager", ComponentState.STOPPING)
@@ -467,6 +530,21 @@ class Kernel:
             if self._engineering_manager else {}
         )
 
+        git_health = (
+            await self._git_manager.health()
+            if self._git_manager else {}
+        )
+
+        github_health = (
+            await self._github_manager.health()
+            if self._github_manager else {}
+        )
+
+        review_health = (
+            await self._review_manager.health()
+            if self._review_manager else {}
+        )
+
         return {
             "status": "healthy" if all_running else "degraded",
             "initialized": self._initialized,
@@ -482,6 +560,9 @@ class Kernel:
             "executor": executor_health,
             "collaboration": collaboration_health,
             "engineering": engineering_health,
+            "git": git_health,
+            "github": github_health,
+            "review": review_health,
         }
 
     # ── Accessors ─────────────────────────────────────────────────────────────
@@ -550,6 +631,21 @@ class Kernel:
     def engineering_manager(self) -> "EngineeringManager | None":
         """The EngineeringManager, or ``None`` if not yet initialized."""
         return self._engineering_manager
+
+    @property
+    def git_manager(self) -> "GitManager | None":
+        """The GitManager, or ``None`` if not yet initialized."""
+        return self._git_manager
+
+    @property
+    def github_manager(self) -> "GitHubManager | None":
+        """The GitHubManager, or ``None`` if not yet initialized."""
+        return self._github_manager
+
+    @property
+    def review_manager(self) -> Any:
+        """The ReviewEngineManager, or ``None`` if not yet initialized."""
+        return self._review_manager
 
     @property
     def is_initialized(self) -> bool:
