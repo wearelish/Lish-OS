@@ -10,6 +10,7 @@ from app.api.v1 import (
     collaboration,
     employees,
     engineering,
+    git,
     health,
     kernel,
     memory,
@@ -47,3 +48,6 @@ router.include_router(collaboration.router) # POST/GET /api/v1/collaboration/*
 
 # ── Autonomous Engineering Engine (Sprint 17) ──────────────────
 router.include_router(engineering.router)   # POST/GET /api/v1/engineering/*
+
+# ── Git & Pull Request Engine (Sprint 18) ──────────────────────
+router.include_router(git.router)           # POST/GET /api/v1/git/*

@@ -49,6 +49,7 @@ from app.engineering.validation_engine import ValidationEngine
 if TYPE_CHECKING:
     from app.collaboration.collaboration_manager import CollaborationManager
     from app.employees.planner import TaskPlanner
+    from app.git_engine.git_manager import GitManager
     from app.knowledge.manager import KnowledgeMemoryManager
     from app.memory.memory_manager import MemoryManager
 
@@ -75,12 +76,14 @@ class EngineeringManager:
         memory_manager: MemoryManager | None = None,
         knowledge_manager: KnowledgeMemoryManager | None = None,
         project_root: str | None = None,
+        git_manager: GitManager | None = None,
     ) -> None:
         self._task_planner = task_planner
         self._collaboration_manager = collaboration_manager
         self._memory_manager = memory_manager
         self._knowledge_manager = knowledge_manager
         self._project_root = project_root
+        self._git_manager = git_manager
 
         self._sessions: dict[str, EngineeringSession] = {}
         self._interpreter = GoalInterpreter()
@@ -176,7 +179,108 @@ class EngineeringManager:
             "active_sessions": sum(
                 1 for s in self._sessions.values() if not s.is_terminal
             ),
+            "git_engine": self._git_manager is not None,
         }
+
+    # ── Git Engine integration ─────────────────────────────────────────────
+
+    async def create_branch(
+        self,
+        repository: str,
+        branch: str,
+        *,
+        from_branch: str | None = None,
+    ) -> dict[str, Any]:
+        """Ask the Git Engine to create a new branch.
+
+        Args:
+            repository:  Path to the repository root.
+            branch:      New branch name.
+            from_branch: Base ref.  Defaults to HEAD.
+
+        Returns:
+            Serialised :class:`~app.git_engine.models.BranchResult` dict,
+            or an error dict when the Git Engine is unavailable.
+        """
+        if self._git_manager is None:
+            return {
+                "success": False,
+                "error": "Git Engine not available.",
+                "branch": branch,
+            }
+        result = await self._git_manager.create_and_checkout(
+            repository, branch, from_branch=from_branch
+        )
+        return result.to_dict()
+
+    async def generate_diff(self, repository: str) -> dict[str, Any]:
+        """Ask the Git Engine to generate a full diff of all changes.
+
+        Args:
+            repository: Path to the repository root.
+
+        Returns:
+            Serialised :class:`~app.git_engine.models.DiffResult` dict,
+            or an error dict when the Git Engine is unavailable.
+        """
+        if self._git_manager is None:
+            return {
+                "is_empty": True,
+                "error": "Git Engine not available.",
+                "content": "",
+            }
+        result = await self._git_manager.generate_diff(repository, diff_type="full")
+        return result.to_dict()
+
+    async def prepare_commit(
+        self, repository: str, message: str | None = None
+    ) -> dict[str, Any]:
+        """Ask the Git Engine to generate a commit message.
+
+        Does **not** execute the commit.  Call :meth:`commit_changes` to
+        actually commit.
+
+        Args:
+            repository: Path to the repository root.
+            message:    Explicit message.  Auto-generated when ``None``.
+
+        Returns:
+            ``{"message": str}`` dict.
+        """
+        if self._git_manager is None:
+            return {"message": message or "chore: update repository"}
+        if not message:
+            message = await self._git_manager.prepare_commit_message(repository)
+        return {"message": message}
+
+    async def commit_changes(
+        self,
+        repository: str,
+        message: str = "",
+        *,
+        author_name: str = "",
+        author_email: str = "",
+    ) -> dict[str, Any]:
+        """Ask the Git Engine to commit all staged changes.
+
+        Args:
+            repository:   Path to the repository root.
+            message:      Commit message.  Auto-generated when empty.
+            author_name:  Override author name.
+            author_email: Override author email.
+
+        Returns:
+            Serialised :class:`~app.git_engine.models.CommitResult` dict,
+            or an error dict when the Git Engine is unavailable.
+        """
+        if self._git_manager is None:
+            return {
+                "success": False,
+                "error": "Git Engine not available.",
+                "hash": "",
+            }
+        result = await self._git_manager.prepare_commit(repository, message or None)
+        return result.to_dict()
 
     # ── Session pipeline ──────────────────────────────────────────────────────
 

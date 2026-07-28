@@ -56,6 +56,7 @@ if TYPE_CHECKING:
     from app.employees.executor import TaskExecutor
     from app.employees.planner import TaskPlanner
     from app.engineering.engineering_manager import EngineeringManager
+    from app.git_engine.git_manager import GitManager
     from app.memory.memory_manager import MemoryManager
     from app.memory.memory_provider import BaseMemoryProvider
     from app.runtime.runtime import BaseRuntime
@@ -88,6 +89,7 @@ class Kernel:
         self._result_aggregator: Any | None = None
         self._collaboration_manager: CollaborationManager | None = None
         self._engineering_manager: "EngineeringManager | None" = None
+        self._git_manager: "GitManager | None" = None
 
         # Component registries (populated before subsystems are started)
         self._pending_runtimes: ComponentRegistry[Any] = ComponentRegistry("runtime")
@@ -274,11 +276,24 @@ class Kernel:
         await self._lifecycle.transition("collaboration_manager", ComponentState.INITIALIZING)
         await self._lifecycle.transition("collaboration_manager", ComponentState.RUNNING)
 
-        # 15. EngineeringManager — autonomous software engineering engine
+        # 15. GitManager — Git & Pull Request Engine (Sprint 18)
+        from app.git_engine.git_manager import GitManager
+
+        self._git_manager = GitManager(
+            project_root=self._settings.project_root
+            if hasattr(self._settings, "project_root")
+            else None,
+        )
+        self._lifecycle.register("git_manager")
+        await self._lifecycle.transition("git_manager", ComponentState.INITIALIZING)
+        await self._lifecycle.transition("git_manager", ComponentState.RUNNING)
+
+        # 16. EngineeringManager — autonomous software engineering engine
         self._engineering_manager = EngineeringManager(
             task_planner=self._task_planner,
             collaboration_manager=self._collaboration_manager,
             memory_manager=self._memory_manager,
+            git_manager=self._git_manager,
         )
         self._lifecycle.register("engineering_manager")
         await self._lifecycle.transition("engineering_manager", ComponentState.INITIALIZING)
@@ -302,6 +317,11 @@ class Kernel:
             await self._lifecycle.transition("engineering_manager", ComponentState.STOPPING)
             await self._lifecycle.transition("engineering_manager", ComponentState.STOPPED)
             self._engineering_manager = None
+
+        if self._git_manager is not None:
+            await self._lifecycle.transition("git_manager", ComponentState.STOPPING)
+            await self._lifecycle.transition("git_manager", ComponentState.STOPPED)
+            self._git_manager = None
 
         if self._collaboration_manager is not None:
             await self._lifecycle.transition("collaboration_manager", ComponentState.STOPPING)
@@ -467,6 +487,11 @@ class Kernel:
             if self._engineering_manager else {}
         )
 
+        git_health = (
+            await self._git_manager.health()
+            if self._git_manager else {}
+        )
+
         return {
             "status": "healthy" if all_running else "degraded",
             "initialized": self._initialized,
@@ -482,6 +507,7 @@ class Kernel:
             "executor": executor_health,
             "collaboration": collaboration_health,
             "engineering": engineering_health,
+            "git": git_health,
         }
 
     # ── Accessors ─────────────────────────────────────────────────────────────
@@ -550,6 +576,11 @@ class Kernel:
     def engineering_manager(self) -> "EngineeringManager | None":
         """The EngineeringManager, or ``None`` if not yet initialized."""
         return self._engineering_manager
+
+    @property
+    def git_manager(self) -> "GitManager | None":
+        """The GitManager, or ``None`` if not yet initialized."""
+        return self._git_manager
 
     @property
     def is_initialized(self) -> bool:
