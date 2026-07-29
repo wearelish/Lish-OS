@@ -24,8 +24,6 @@ A hook can be registered with RepositoryAnalyzer via
 from __future__ import annotations
 
 import asyncio
-import json
-from pathlib import Path
 from typing import Any
 
 from app.core.logging import get_logger
@@ -190,15 +188,15 @@ class KnowledgeEngine:
             tags = (tags or []) + ["failed", "task", "error"]
 
         record = MemoryRecord(
-            type             = MemoryType.TASK,
-            title            = f"Task: {goal[:80]}",
-            summary          = f"{status} — {goal[:200]}",
-            content          = result_output[:4000],
-            importance_score = importance_score,
-            tags             = tags or [],
-            source           = "task_api",
-            repository_id    = repository_id,
-            metadata         = {"plan_id": plan_id, "status": status},
+            type=MemoryType.TASK,
+            title=f"Task: {goal[:80]}",
+            summary=f"{status} — {goal[:200]}",
+            content=result_output[:4000],
+            importance_score=importance_score,
+            tags=tags or [],
+            source="task_api",
+            repository_id=repository_id,
+            metadata={"plan_id": plan_id, "status": status},
         )
         return await self.store(record)
 
@@ -213,15 +211,15 @@ class KnowledgeEngine:
     ) -> MemoryRecord:
         """Store a conversation exchange as CONVERSATION-type memory."""
         record = MemoryRecord(
-            type             = MemoryType.CONVERSATION,
-            title            = f"Conversation: {user_message[:60]}",
-            summary          = user_message[:200],
-            content          = f"User: {user_message}\n\nAssistant: {assistant_response}",
-            importance_score = importance_score,
-            tags             = ["conversation", "chat"],
-            source           = "chat_api",
-            repository_id    = repository_id,
-            metadata         = {"session_id": session_id},
+            type=MemoryType.CONVERSATION,
+            title=f"Conversation: {user_message[:60]}",
+            summary=user_message[:200],
+            content=f"User: {user_message}\n\nAssistant: {assistant_response}",
+            importance_score=importance_score,
+            tags=["conversation", "chat"],
+            source="chat_api",
+            repository_id=repository_id,
+            metadata={"session_id": session_id},
         )
         return await self.store(record)
 
@@ -237,14 +235,14 @@ class KnowledgeEngine:
     ) -> MemoryRecord:
         """Store an important decision and its rationale."""
         record = MemoryRecord(
-            type             = MemoryType.DECISION,
-            title            = title[:120],
-            summary          = rationale[:300],
-            content          = f"Rationale: {rationale}\n\nOutcome: {outcome}",
-            importance_score = importance_score,
-            tags             = (tags or []) + ["decision"],
-            source           = "manual",
-            repository_id    = repository_id,
+            type=MemoryType.DECISION,
+            title=title[:120],
+            summary=rationale[:300],
+            content=f"Rationale: {rationale}\n\nOutcome: {outcome}",
+            importance_score=importance_score,
+            tags=(tags or []) + ["decision"],
+            source="manual",
+            repository_id=repository_id,
         )
         return await self.store(record)
 
@@ -258,14 +256,14 @@ class KnowledgeEngine:
     ) -> MemoryRecord:
         """Store an error and its successful fix."""
         record = MemoryRecord(
-            type             = MemoryType.ERROR,
-            title            = f"Error: {error_message[:80]}",
-            summary          = error_message[:300],
-            content          = f"Error: {error_message}\n\nFix: {fix}",
-            importance_score = 0.7,
-            tags             = (tags or []) + ["error", "fix"],
-            source           = "system",
-            repository_id    = repository_id,
+            type=MemoryType.ERROR,
+            title=f"Error: {error_message[:80]}",
+            summary=error_message[:300],
+            content=f"Error: {error_message}\n\nFix: {fix}",
+            importance_score=0.7,
+            tags=(tags or []) + ["error", "fix"],
+            source="system",
+            repository_id=repository_id,
         )
         return await self.store(record)
 
@@ -280,15 +278,15 @@ class KnowledgeEngine:
     ) -> MemoryRecord:
         """Store a tool invocation outcome."""
         record = MemoryRecord(
-            type             = MemoryType.TOOL_USAGE,
-            title            = f"Tool: {tool_name}",
-            summary          = input_summary[:200],
-            content          = f"Tool: {tool_name}\nInput: {input_summary}\nOutput: {output_summary}",
-            importance_score = 0.5 if success else 0.6,
-            tags             = ["tool", tool_name.lower(), "success" if success else "failure"],
-            source           = "tool_manager",
-            repository_id    = repository_id,
-            metadata         = {"tool_name": tool_name, "success": success},
+            type=MemoryType.TOOL_USAGE,
+            title=f"Tool: {tool_name}",
+            summary=input_summary[:200],
+            content=f"Tool: {tool_name}\nInput: {input_summary}\nOutput: {output_summary}",
+            importance_score=0.5 if success else 0.6,
+            tags=["tool", tool_name.lower(), "success" if success else "failure"],
+            source="tool_manager",
+            repository_id=repository_id,
+            metadata={"tool_name": tool_name, "success": success},
         )
         return await self.store(record)
 
@@ -309,20 +307,28 @@ class KnowledgeEngine:
         Returns:
             The saved MemoryRecord.
         """
-        repo_name   = analysis.get("project_name", "unknown")
-        repo_path   = analysis.get("path", "")
+        repo_name = analysis.get("project_name", "unknown")
+        repo_path = analysis.get("path", "")
         analysis_id = analysis.get("analysis_id", "")
-        languages   = [l.get("name") if isinstance(l, dict) else l
-                       for l in analysis.get("languages", [])]
-        frameworks  = [f.get("name") if isinstance(f, dict) else f
-                       for f in analysis.get("frameworks", [])]
-        databases   = [d.get("name") if isinstance(d, dict) else d
-                       for d in analysis.get("databases", [])]
-        arch_layers = [a.get("name") if isinstance(a, dict) else a
-                       for a in analysis.get("architecture_layers", [])]
-        health      = analysis.get("health_score", 0)
-        ptype       = analysis.get("project_type", "unknown")
-        routes      = len(analysis.get("api_routes", []))
+        languages = [
+            l.get("name") if isinstance(l, dict) else l
+            for l in analysis.get("languages", [])
+        ]
+        frameworks = [
+            f.get("name") if isinstance(f, dict) else f
+            for f in analysis.get("frameworks", [])
+        ]
+        databases = [
+            d.get("name") if isinstance(d, dict) else d
+            for d in analysis.get("databases", [])
+        ]
+        arch_layers = [
+            a.get("name") if isinstance(a, dict) else a
+            for a in analysis.get("architecture_layers", [])
+        ]
+        health = analysis.get("health_score", 0)
+        ptype = analysis.get("project_type", "unknown")
+        routes = len(analysis.get("api_routes", []))
         total_files = analysis.get("total_files", 0)
 
         summary = (
@@ -356,15 +362,15 @@ class KnowledgeEngine:
         )
 
         record = MemoryRecord(
-            type             = MemoryType.REPOSITORY,
-            title            = f"Repository: {repo_name}",
-            summary          = summary,
-            content          = "\n".join(content_parts),
-            importance_score = min(1.0, 0.5 + health / 200.0),
-            tags             = tags,
-            source           = "repository_analyzer",
-            repository_id    = analysis_id,
-            metadata         = {
+            type=MemoryType.REPOSITORY,
+            title=f"Repository: {repo_name}",
+            summary=summary,
+            content="\n".join(content_parts),
+            importance_score=min(1.0, 0.5 + health / 200.0),
+            tags=tags,
+            source="repository_analyzer",
+            repository_id=analysis_id,
+            metadata={
                 "analysis_id": analysis_id,
                 "health_score": health,
                 "total_files": total_files,
@@ -390,7 +396,9 @@ class KnowledgeEngine:
         Args:
             analyzer: A RepositoryAnalyzer instance.
         """
-        original_run = analyzer._run.__func__ if hasattr(analyzer._run, "__func__") else None
+        original_run = (
+            analyzer._run.__func__ if hasattr(analyzer._run, "__func__") else None
+        )
 
         engine = self
 
@@ -408,6 +416,7 @@ class KnowledgeEngine:
 
         # Simpler approach: patch the instance's _run directly
         import types
+
         analyzer._run = types.MethodType(
             _make_hooked_run(analyzer._run, engine), analyzer
         )
@@ -419,7 +428,7 @@ class KnowledgeEngine:
         return self._mgr
 
 
-def _make_hooked_run(original_run: Any, engine: "KnowledgeEngine") -> Any:
+def _make_hooked_run(original_run: Any, engine: KnowledgeEngine) -> Any:
     """Return a coroutine function that calls original_run then stores result."""
     import functools
 
@@ -429,19 +438,19 @@ def _make_hooked_run(original_run: Any, engine: "KnowledgeEngine") -> Any:
         analysis_id = kwargs.get("analysis_id", "")
         if analysis_id:
             from app.repository.analyzer import _ANALYSES
+
             record = _ANALYSES.get(analysis_id)
             if record and record.get("status") == "COMPLETED":
                 try:
                     await engine.store_repository_analysis(record)
                 except Exception as exc:
-                    logger.warning(
-                        "repo memory hook failed", error=str(exc)
-                    )
+                    logger.warning("repo memory hook failed", error=str(exc))
 
     return hooked
 
 
 # ── Planner integration wrapper ───────────────────────────────────────────────
+
 
 class MemoryAwarePlanner:
     """Wraps TaskPlanner.async_plan() with memory retrieval.
@@ -459,11 +468,11 @@ class MemoryAwarePlanner:
     def __init__(
         self,
         planner: Any,
-        engine: "KnowledgeEngine",
+        engine: KnowledgeEngine,
         max_memories: int = 3,
     ) -> None:
-        self._planner      = planner
-        self._engine       = engine
+        self._planner = planner
+        self._engine = engine
         self._max_memories = max_memories
 
     async def async_plan(self, goal: str, *, repository_id: str | None = None) -> Any:
@@ -486,7 +495,9 @@ class MemoryAwarePlanner:
         if memories:
             context_parts = ["Relevant context from previous work:"]
             for i, mem in enumerate(memories, 1):
-                context_parts.append(f"{i}. [{mem.type.value}] {mem.title}: {mem.summary[:150]}")
+                context_parts.append(
+                    f"{i}. [{mem.type.value}] {mem.title}: {mem.summary[:150]}"
+                )
             context_block = "\n".join(context_parts)
             enriched_goal = f"{context_block}\n\nCurrent goal: {goal}"
             logger.debug(

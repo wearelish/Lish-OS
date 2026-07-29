@@ -17,7 +17,7 @@ production and an in-memory DB in tests (inject via override_engine).
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import UTC
 
 from fastapi import APIRouter, HTTPException, status
 
@@ -60,6 +60,7 @@ def override_engine(engine: KnowledgeEngine) -> None:
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+
 def _to_list_item(record: MemoryRecord) -> MemoryListItemSchema:
     return MemoryListItemSchema.model_validate(record.to_dict())
 
@@ -74,19 +75,20 @@ def _request_to_record(body: StoreMemoryRequest) -> MemoryRecord:
     except ValueError:
         mem_type = MemoryType.KNOWLEDGE
     return MemoryRecord(
-        type             = mem_type,
-        title            = body.title,
-        summary          = body.summary,
-        content          = body.content,
-        importance_score = body.importance_score,
-        tags             = body.tags,
-        source           = body.source or "api",
-        repository_id    = body.repository_id,
-        metadata         = body.metadata,
+        type=mem_type,
+        title=body.title,
+        summary=body.summary,
+        content=body.content,
+        importance_score=body.importance_score,
+        tags=body.tags,
+        source=body.source or "api",
+        repository_id=body.repository_id,
+        metadata=body.metadata,
     )
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
+
 
 @router.post(
     "/store",
@@ -97,7 +99,7 @@ def _request_to_record(body: StoreMemoryRequest) -> MemoryRecord:
 async def store_memory(body: StoreMemoryRequest) -> StoreMemoryResponse:
     """Persist a new memory record and index it for search."""
     record = _request_to_record(body)
-    saved  = await get_engine().store(record)
+    saved = await get_engine().store(record)
     logger.info(
         "memory stored via API",
         memory_id=saved.memory_id,
@@ -105,10 +107,10 @@ async def store_memory(body: StoreMemoryRequest) -> StoreMemoryResponse:
         title=saved.title[:60],
     )
     return StoreMemoryResponse(
-        memory_id  = saved.memory_id,
-        type       = MemoryTypeSchema(saved.type.value),
-        title      = saved.title,
-        created_at = saved.created_at,
+        memory_id=saved.memory_id,
+        type=MemoryTypeSchema(saved.type.value),
+        title=saved.title,
+        created_at=saved.created_at,
     )
 
 
@@ -125,18 +127,18 @@ async def search_memories(body: SearchMemoryRequest) -> SearchMemoryResponse:
     """
     results = await get_engine().search(
         body.query,
-        repository_id = body.repository_id,
-        limit         = body.limit,
-        min_score     = body.min_score,
-        memory_type   = body.memory_type,
+        repository_id=body.repository_id,
+        limit=body.limit,
+        min_score=body.min_score,
+        memory_type=body.memory_type,
     )
     return SearchMemoryResponse(
-        query   = body.query,
-        results = [
+        query=body.query,
+        results=[
             MemorySearchResultSchema(record=_to_list_item(r), score=round(s, 4))
             for r, s in results
         ],
-        total = len(results),
+        total=len(results),
     )
 
 
@@ -146,17 +148,17 @@ async def search_memories(body: SearchMemoryRequest) -> SearchMemoryResponse:
     summary="List recent memories",
 )
 async def list_memories(
-    limit:         int  = 20,
-    offset:        int  = 0,
-    memory_type:   str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+    memory_type: str | None = None,
     repository_id: str | None = None,
 ) -> list[MemoryListItemSchema]:
     """Return memories in reverse-chronological order with optional filters."""
     records = await get_engine().list_all(
-        memory_type   = memory_type,
-        repository_id = repository_id,
-        limit         = limit,
-        offset        = offset,
+        memory_type=memory_type,
+        repository_id=repository_id,
+        limit=limit,
+        offset=offset,
     )
     return [_to_list_item(r) for r in records]
 
@@ -175,17 +177,17 @@ async def memory_stats() -> MemoryStatsSchema:
 
     # Count memories created in the last 24h (approximate via recent())
     recent = await get_engine().recent(limit=200)
-    from datetime import datetime, timezone, timedelta
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+    from datetime import datetime, timedelta
+
+    cutoff = datetime.now(UTC) - timedelta(hours=24)
     recent_count = sum(
-        1 for r in recent
-        if datetime.fromisoformat(r.created_at) > cutoff
+        1 for r in recent if datetime.fromisoformat(r.created_at) > cutoff
     )
 
     return MemoryStatsSchema(
-        total        = total,
-        by_type      = by_type,
-        recent_count = recent_count,
+        total=total,
+        by_type=by_type,
+        recent_count=recent_count,
     )
 
 
@@ -199,9 +201,7 @@ async def get_repository_memories(
     limit: int = 50,
 ) -> list[MemoryListItemSchema]:
     """Return all memories scoped to a specific repository analysis ID."""
-    records = await get_engine().repository_memories(
-        repository_id, limit=limit
-    )
+    records = await get_engine().repository_memories(repository_id, limit=limit)
     return [_to_list_item(r) for r in records]
 
 
@@ -243,7 +243,7 @@ async def delete_memory(memory_id: str) -> None:
     summary="Merge duplicates and purge obsolete memories",
 )
 async def consolidate_memories(
-    max_age_days:   int   = 90,
+    max_age_days: int = 90,
     min_importance: float = 0.3,
 ) -> dict[str, int]:
     """Run memory consolidation: merge duplicates and delete old low-importance records.
@@ -251,8 +251,8 @@ async def consolidate_memories(
     Returns counts of merged and deleted memories.
     """
     result = await get_engine().consolidate(
-        max_age_days   = max_age_days,
-        min_importance = min_importance,
+        max_age_days=max_age_days,
+        min_importance=min_importance,
     )
     logger.info("memory consolidation triggered via API", **result)
     return result

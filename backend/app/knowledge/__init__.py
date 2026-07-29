@@ -13,12 +13,12 @@ KnowledgeMemoryManager — Orchestration: store, search, consolidate.
 KnowledgeEngine      — Top-level facade + planner/repo integration hooks.
 """
 
-from app.knowledge.store import MemoryStore, MemoryRecord, MemoryType
-from app.knowledge.indexer import MemoryIndexer
-from app.knowledge.retriever import MemoryRetriever
-from app.knowledge.ranker import MemoryRanker
-from app.knowledge.manager import KnowledgeMemoryManager
 from app.knowledge.engine import KnowledgeEngine
+from app.knowledge.indexer import MemoryIndexer
+from app.knowledge.manager import KnowledgeMemoryManager
+from app.knowledge.ranker import MemoryRanker
+from app.knowledge.retriever import MemoryRetriever
+from app.knowledge.store import MemoryRecord, MemoryStore, MemoryType
 
 __all__ = [
     "MemoryStore",

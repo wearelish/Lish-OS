@@ -175,14 +175,10 @@ class PromptManager:
         Returns:
             Ordered list of :class:`Message` objects.
         """
-        messages: list[Message] = [
-            Message(role="system", content=system_prompt)
-        ]
+        messages: list[Message] = [Message(role="system", content=system_prompt)]
         for turn in history or []:
             messages.append(Message(role=turn["role"], content=turn["content"]))
-        messages.append(
-            Message(role="user", content=user_instruction)
-        )
+        messages.append(Message(role="user", content=user_instruction))
         return messages
 
     def render(self, template_name: str, context: dict[str, Any]) -> str:
@@ -206,7 +202,4 @@ class PromptManager:
         self._loader.register("tool_result", _TOOL_RESULT_TEMPLATE)
 
     def __repr__(self) -> str:
-        return (
-            f"<PromptManager "
-            f"templates={len(self._loader.list_registered())}>"
-        )
+        return f"<PromptManager templates={len(self._loader.list_registered())}>"

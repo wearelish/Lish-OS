@@ -51,16 +51,19 @@ from __future__ import annotations
 import uuid
 from pathlib import Path
 
-import pytest
-
-from app.tools import FileTool, PythonTool, ShellTool, ToolManager, register_default_tools
+from app.tools import (
+    FileTool,
+    PythonTool,
+    ShellTool,
+    ToolManager,
+)
 from app.tools.base_tool import ToolInput
 from app.tools.permissions import ToolPermission
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def _make_input(**params) -> ToolInput:
     return ToolInput(params=params)
@@ -182,10 +185,12 @@ async def test_python_syntax_error_returns_failure() -> None:
 
 async def test_python_timeout() -> None:
     tool = PythonTool()
-    result = await tool.run(_make_input(
-        code="import time; time.sleep(60)",
-        timeout=1,
-    ))
+    result = await tool.run(
+        _make_input(
+            code="import time; time.sleep(60)",
+            timeout=1,
+        )
+    )
     assert result.success is False
     assert "timed out" in result.error.lower() or "timeout" in result.error.lower()
 
@@ -227,7 +232,9 @@ async def test_python_health_healthy() -> None:
 
 async def test_file_write_and_read(tmp_path: Path) -> None:
     tool = FileTool(workspace=_tmp_workspace(tmp_path))
-    write = await tool.run(_make_input(operation="write", path="hello.txt", content="Hello, world!"))
+    write = await tool.run(
+        _make_input(operation="write", path="hello.txt", content="Hello, world!")
+    )
     assert write.success is True
 
     read = await tool.run(_make_input(operation="read", path="hello.txt"))
@@ -237,9 +244,9 @@ async def test_file_write_and_read(tmp_path: Path) -> None:
 
 async def test_file_write_creates_parent_dirs(tmp_path: Path) -> None:
     tool = FileTool(workspace=_tmp_workspace(tmp_path))
-    result = await tool.run(_make_input(
-        operation="write", path="deep/nested/file.txt", content="nested"
-    ))
+    result = await tool.run(
+        _make_input(operation="write", path="deep/nested/file.txt", content="nested")
+    )
     assert result.success is True
 
 
@@ -400,7 +407,9 @@ async def test_execute_tool_shell_allowed_employee() -> None:
     await mgr.register(ShellTool())
     perm = ToolPermission(tool_name="shell", allowed_employee_types={"developer"})
     mgr.set_permission(perm)
-    er = await mgr.execute_tool("shell", {"command": "echo ok"}, employee_type="developer")
+    er = await mgr.execute_tool(
+        "shell", {"command": "echo ok"}, employee_type="developer"
+    )
     assert er.success is True
     assert er.permission_denied is False
 
@@ -411,7 +420,9 @@ async def test_execute_tool_shell_denied_employee() -> None:
     await mgr.register(ShellTool())
     perm = ToolPermission(tool_name="shell", allowed_employee_types={"developer"})
     mgr.set_permission(perm)
-    er = await mgr.execute_tool("shell", {"command": "echo ok"}, employee_type="marketing")
+    er = await mgr.execute_tool(
+        "shell", {"command": "echo ok"}, employee_type="marketing"
+    )
     assert er.success is False
     assert er.permission_denied is True
 
@@ -433,11 +444,13 @@ async def test_execute_tool_file_write_read(tmp_path: Path) -> None:
     await mgr.register(FileTool(workspace=_tmp_workspace(tmp_path)))
     fname = f"{uuid.uuid4().hex}.txt"
     write_er = await mgr.execute_tool(
-        "file", {"operation": "write", "path": fname, "content": "from manager"},
+        "file",
+        {"operation": "write", "path": fname, "content": "from manager"},
     )
     assert write_er.success is True
     read_er = await mgr.execute_tool(
-        "file", {"operation": "read", "path": fname},
+        "file",
+        {"operation": "read", "path": fname},
     )
     assert read_er.success is True
     assert "from manager" in read_er.output

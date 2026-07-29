@@ -40,7 +40,7 @@ Usage::
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from app.core.logging import get_logger
@@ -132,9 +132,7 @@ class AggregatedResult:
     total_duration_ms: float
     error_summary: str | None
     metadata: dict[str, Any] = field(default_factory=dict)
-    aggregated_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    aggregated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable representation."""
@@ -386,15 +384,11 @@ class ResultAggregator:
         failed = [t for t in task_outputs if t.status == "FAILED"]
         if not failed:
             return None
-        parts = [
-            f"[{t.task_title}] {t.error or 'Unknown error.'}"
-            for t in failed
-        ]
+        parts = [f"[{t.task_title}] {t.error or 'Unknown error.'}" for t in failed]
         return "; ".join(parts)
 
-
-# ── Workflow aggregation extension ─────────────────────────────────────────────
-# Appended in Sprint 10B — additive only, no existing methods changed.
+    # ── Workflow aggregation extension ─────────────────────────────────────────────
+    # Appended in Sprint 10B — additive only, no existing methods changed.
 
     def aggregate_with_workflow(
         self,
@@ -402,7 +396,7 @@ class ResultAggregator:
         workflow_result: Any,
         plan_goal: str = "",
         plan_metadata: dict[str, Any] | None = None,
-    ) -> "AggregatedResult":
+    ) -> AggregatedResult:
         """Aggregate an ExecutionSummary together with a WorkflowResult.
 
         Calls :meth:`aggregate` for the base result, then merges workflow
@@ -437,15 +431,17 @@ class ResultAggregator:
         """
         per_step = []
         for step in workflow_result.steps:
-            per_step.append({
-                "step_id": step.step_id,
-                "tool_name": step.tool_name,
-                "status": step.status.name,
-                "attempts": step.attempts,
-                "duration_ms": step.duration_ms,
-                "error": step.error,
-                "reason": step.reason,
-            })
+            per_step.append(
+                {
+                    "step_id": step.step_id,
+                    "tool_name": step.tool_name,
+                    "status": step.status.name,
+                    "attempts": step.attempts,
+                    "duration_ms": step.duration_ms,
+                    "error": step.error,
+                    "reason": step.reason,
+                }
+            )
         return {
             "plan_id": workflow_result.plan_id,
             "is_successful": workflow_result.is_successful,

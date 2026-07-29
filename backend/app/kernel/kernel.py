@@ -49,7 +49,6 @@ from app.kernel.registry import ComponentRegistry
 if TYPE_CHECKING:
     from app.collaboration.collaboration_manager import CollaborationManager
     from app.conversation.service import ConversationService
-    from app.employees.base_employee import BaseEmployee
     from app.employees.dispatcher import TaskDispatcher
     from app.employees.employee_manager import EmployeeManager
     from app.employees.employee_registry import EmployeeRegistry
@@ -87,7 +86,7 @@ class Kernel:
         self._task_executor: TaskExecutor | None = None
         self._result_aggregator: Any | None = None
         self._collaboration_manager: CollaborationManager | None = None
-        self._engineering_manager: "EngineeringManager | None" = None
+        self._engineering_manager: EngineeringManager | None = None
 
         # Component registries (populated before subsystems are started)
         self._pending_runtimes: ComponentRegistry[Any] = ComponentRegistry("runtime")
@@ -158,7 +157,9 @@ class Kernel:
         # 4. Employee registry
         self._employee_registry = EmployeeRegistry()
         self._lifecycle.register("employee_registry")
-        await self._lifecycle.transition("employee_registry", ComponentState.INITIALIZING)
+        await self._lifecycle.transition(
+            "employee_registry", ComponentState.INITIALIZING
+        )
         await self._lifecycle.transition("employee_registry", ComponentState.RUNNING)
 
         # 5. Employee manager — import specialized types first so their
@@ -173,7 +174,9 @@ class Kernel:
             tools=self._tool_manager,
         )
         self._lifecycle.register("employee_manager")
-        await self._lifecycle.transition("employee_manager", ComponentState.INITIALIZING)
+        await self._lifecycle.transition(
+            "employee_manager", ComponentState.INITIALIZING
+        )
         await self._employee_manager.initialize()
         await self._lifecycle.transition("employee_manager", ComponentState.RUNNING)
 
@@ -220,9 +223,7 @@ class Kernel:
         await self._lifecycle.transition(
             "conversation_service", ComponentState.INITIALIZING
         )
-        await self._lifecycle.transition(
-            "conversation_service", ComponentState.RUNNING
-        )
+        await self._lifecycle.transition("conversation_service", ComponentState.RUNNING)
 
         # 10. TaskPlanner — rule-based goal decomposition
         from app.employees.planner import TaskPlanner
@@ -258,7 +259,9 @@ class Kernel:
 
         self._result_aggregator = ResultAggregator()
         self._lifecycle.register("result_aggregator")
-        await self._lifecycle.transition("result_aggregator", ComponentState.INITIALIZING)
+        await self._lifecycle.transition(
+            "result_aggregator", ComponentState.INITIALIZING
+        )
         await self._lifecycle.transition("result_aggregator", ComponentState.RUNNING)
         self._orchestrator.set_result_aggregator(self._result_aggregator)
 
@@ -271,8 +274,12 @@ class Kernel:
             memory_manager=self._memory_manager,
         )
         self._lifecycle.register("collaboration_manager")
-        await self._lifecycle.transition("collaboration_manager", ComponentState.INITIALIZING)
-        await self._lifecycle.transition("collaboration_manager", ComponentState.RUNNING)
+        await self._lifecycle.transition(
+            "collaboration_manager", ComponentState.INITIALIZING
+        )
+        await self._lifecycle.transition(
+            "collaboration_manager", ComponentState.RUNNING
+        )
 
         # 15. EngineeringManager — autonomous software engineering engine
         self._engineering_manager = EngineeringManager(
@@ -281,7 +288,9 @@ class Kernel:
             memory_manager=self._memory_manager,
         )
         self._lifecycle.register("engineering_manager")
-        await self._lifecycle.transition("engineering_manager", ComponentState.INITIALIZING)
+        await self._lifecycle.transition(
+            "engineering_manager", ComponentState.INITIALIZING
+        )
         await self._lifecycle.transition("engineering_manager", ComponentState.RUNNING)
 
         self._initialized = True
@@ -299,13 +308,21 @@ class Kernel:
         logger.info("kernel shutting down")
 
         if self._engineering_manager is not None:
-            await self._lifecycle.transition("engineering_manager", ComponentState.STOPPING)
-            await self._lifecycle.transition("engineering_manager", ComponentState.STOPPED)
+            await self._lifecycle.transition(
+                "engineering_manager", ComponentState.STOPPING
+            )
+            await self._lifecycle.transition(
+                "engineering_manager", ComponentState.STOPPED
+            )
             self._engineering_manager = None
 
         if self._collaboration_manager is not None:
-            await self._lifecycle.transition("collaboration_manager", ComponentState.STOPPING)
-            await self._lifecycle.transition("collaboration_manager", ComponentState.STOPPED)
+            await self._lifecycle.transition(
+                "collaboration_manager", ComponentState.STOPPING
+            )
+            await self._lifecycle.transition(
+                "collaboration_manager", ComponentState.STOPPED
+            )
             self._collaboration_manager = None
 
         if self._task_executor is not None:
@@ -314,8 +331,12 @@ class Kernel:
             self._task_executor = None
 
         if self._result_aggregator is not None:
-            await self._lifecycle.transition("result_aggregator", ComponentState.STOPPING)
-            await self._lifecycle.transition("result_aggregator", ComponentState.STOPPED)
+            await self._lifecycle.transition(
+                "result_aggregator", ComponentState.STOPPING
+            )
+            await self._lifecycle.transition(
+                "result_aggregator", ComponentState.STOPPED
+            )
             self._result_aggregator = None
 
         if self._task_dispatcher is not None:
@@ -342,13 +363,19 @@ class Kernel:
             self._conversation_service = None
 
         if self._employee_manager is not None:
-            await self._lifecycle.transition("employee_manager", ComponentState.STOPPING)
+            await self._lifecycle.transition(
+                "employee_manager", ComponentState.STOPPING
+            )
             await self._employee_manager.shutdown()
             await self._lifecycle.transition("employee_manager", ComponentState.STOPPED)
 
         if self._employee_registry is not None:
-            await self._lifecycle.transition("employee_registry", ComponentState.STOPPING)
-            await self._lifecycle.transition("employee_registry", ComponentState.STOPPED)
+            await self._lifecycle.transition(
+                "employee_registry", ComponentState.STOPPING
+            )
+            await self._lifecycle.transition(
+                "employee_registry", ComponentState.STOPPED
+            )
 
         if self._tool_manager is not None:
             await self._lifecycle.transition("tool_manager", ComponentState.STOPPING)
@@ -370,7 +397,7 @@ class Kernel:
 
     # ── Registration API ──────────────────────────────────────────────────────
 
-    async def register_runtime(self, name: str, runtime: "BaseRuntime") -> None:
+    async def register_runtime(self, name: str, runtime: BaseRuntime) -> None:
         """Register an inference runtime with the Kernel."""
         if self._runtime_manager is not None:
             await self._runtime_manager.register_runtime(name, runtime)
@@ -378,7 +405,7 @@ class Kernel:
             self._pending_runtimes.register(name, runtime)
             logger.debug("runtime queued for registration", name=name)
 
-    async def register_tool(self, tool: "BaseTool") -> None:
+    async def register_tool(self, tool: BaseTool) -> None:
         """Register a tool with the Kernel."""
         if self._tool_manager is not None:
             await self._tool_manager.register(tool)
@@ -387,7 +414,7 @@ class Kernel:
             logger.debug("tool queued for registration", name=tool.name)
 
     async def register_memory_provider(
-        self, name: str, provider: "BaseMemoryProvider"
+        self, name: str, provider: BaseMemoryProvider
     ) -> None:
         """Register a memory provider with the Kernel."""
         if self._memory_manager is not None:
@@ -419,52 +446,43 @@ class Kernel:
         all_running = self._lifecycle.all_running()
 
         runtime_health = (
-            await self._runtime_manager.health()
-            if self._runtime_manager else {}
+            await self._runtime_manager.health() if self._runtime_manager else {}
         )
-        tool_names = (
-            self._tool_manager.list_tools()
-            if self._tool_manager else []
-        )
+        tool_names = self._tool_manager.list_tools() if self._tool_manager else []
         memory_provider_names = (
-            self._memory_manager.list_providers()
-            if self._memory_manager else []
+            self._memory_manager.list_providers() if self._memory_manager else []
         )
         employee_type_names = (
-            self._employee_registry.list_types()
-            if self._employee_registry else []
+            self._employee_registry.list_types() if self._employee_registry else []
         )
         employee_health = (
-            await self._employee_manager.health()
-            if self._employee_manager else {}
+            await self._employee_manager.health() if self._employee_manager else {}
         )
         conversation_health = (
             await self._conversation_service.health()
-            if self._conversation_service else {}
+            if self._conversation_service
+            else {}
         )
-        planner_health = (
-            await self._task_planner.health()
-            if self._task_planner else {}
-        )
+        planner_health = await self._task_planner.health() if self._task_planner else {}
 
         dispatcher_health = (
-            await self._task_dispatcher.health()
-            if self._task_dispatcher else {}
+            await self._task_dispatcher.health() if self._task_dispatcher else {}
         )
 
         executor_health = (
-            await self._task_executor.health()
-            if self._task_executor else {}
+            await self._task_executor.health() if self._task_executor else {}
         )
 
         collaboration_health = (
             await self._collaboration_manager.health()
-            if self._collaboration_manager else {}
+            if self._collaboration_manager
+            else {}
         )
 
         engineering_health = (
             await self._engineering_manager.health()
-            if self._engineering_manager else {}
+            if self._engineering_manager
+            else {}
         )
 
         return {
@@ -492,47 +510,47 @@ class Kernel:
         return self._orchestrator
 
     @property
-    def runtime_manager(self) -> "RuntimeManager | None":
+    def runtime_manager(self) -> RuntimeManager | None:
         """The RuntimeManager, or ``None`` if not yet initialized."""
         return self._runtime_manager
 
     @property
-    def memory_manager(self) -> "MemoryManager | None":
+    def memory_manager(self) -> MemoryManager | None:
         """The MemoryManager, or ``None`` if not yet initialized."""
         return self._memory_manager
 
     @property
-    def tool_manager(self) -> "ToolManager | None":
+    def tool_manager(self) -> ToolManager | None:
         """The ToolManager, or ``None`` if not yet initialized."""
         return self._tool_manager
 
     @property
-    def employee_registry(self) -> "EmployeeRegistry | None":
+    def employee_registry(self) -> EmployeeRegistry | None:
         """The EmployeeRegistry, or ``None`` if not yet initialized."""
         return self._employee_registry
 
     @property
-    def employee_manager(self) -> "EmployeeManager | None":
+    def employee_manager(self) -> EmployeeManager | None:
         """The EmployeeManager, or ``None`` if not yet initialized."""
         return self._employee_manager
 
     @property
-    def conversation_service(self) -> "ConversationService | None":
+    def conversation_service(self) -> ConversationService | None:
         """The ConversationService, or ``None`` if not yet initialized."""
         return self._conversation_service
 
     @property
-    def task_planner(self) -> "TaskPlanner | None":
+    def task_planner(self) -> TaskPlanner | None:
         """The TaskPlanner, or ``None`` if not yet initialized."""
         return self._task_planner
 
     @property
-    def task_dispatcher(self) -> "TaskDispatcher | None":
+    def task_dispatcher(self) -> TaskDispatcher | None:
         """The TaskDispatcher, or ``None`` if not yet initialized."""
         return self._task_dispatcher
 
     @property
-    def task_executor(self) -> "TaskExecutor | None":
+    def task_executor(self) -> TaskExecutor | None:
         """The TaskExecutor, or ``None`` if not yet initialized."""
         return self._task_executor
 
@@ -542,12 +560,12 @@ class Kernel:
         return self._result_aggregator
 
     @property
-    def collaboration_manager(self) -> "CollaborationManager | None":
+    def collaboration_manager(self) -> CollaborationManager | None:
         """The CollaborationManager, or ``None`` if not yet initialized."""
         return self._collaboration_manager
 
     @property
-    def engineering_manager(self) -> "EngineeringManager | None":
+    def engineering_manager(self) -> EngineeringManager | None:
         """The EngineeringManager, or ``None`` if not yet initialized."""
         return self._engineering_manager
 
@@ -558,6 +576,5 @@ class Kernel:
 
     def __repr__(self) -> str:
         return (
-            f"<Kernel initialized={self._initialized} "
-            f"env={self._settings.app_env!r}>"
+            f"<Kernel initialized={self._initialized} env={self._settings.app_env!r}>"
         )

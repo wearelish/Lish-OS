@@ -100,12 +100,16 @@ class ChatResponse(BaseSchema):
     session_id: str = Field(description="Session ID (echoed or newly created).")
     message: str = Field(description="The assistant's reply.")
     model: str = Field(description="The model that produced the reply.")
-    status: str = Field(description="Outcome: 'success', 'error', 'timeout', 'retried'.")
+    status: str = Field(
+        description="Outcome: 'success', 'error', 'timeout', 'retried'."
+    )
     prompt_tokens: int = Field(default=0, description="Input token count.")
     response_tokens: int = Field(default=0, description="Output token count.")
     total_tokens: int = Field(default=0, description="Combined token count.")
     duration_ms: float = Field(default=0.0, description="Wall-clock time in ms.")
-    error: str | None = Field(default=None, description="Error message if status is 'error'.")
+    error: str | None = Field(
+        default=None, description="Error message if status is 'error'."
+    )
     retries: int = Field(default=0, description="Number of retries performed.")
     metadata: dict[str, Any] = Field(default_factory=dict)
 

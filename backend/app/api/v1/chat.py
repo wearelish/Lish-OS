@@ -54,8 +54,9 @@ def _get_conversation_service() -> Any:
 
 def _build_conversation_request(body: ChatRequest) -> Any:
     """Map a ChatRequest schema to a ConversationRequest domain model."""
-    from app.conversation.models import ConversationRequest
     import uuid
+
+    from app.conversation.models import ConversationRequest
 
     return ConversationRequest(
         message=body.message,
@@ -140,7 +141,6 @@ async def chat_stream(body: ChatRequest) -> StreamingResponse:
     Returns 503 if the kernel is not yet initialized.
     """
     import json
-    import uuid
 
     svc = _get_conversation_service()
     request = _build_conversation_request(body)
@@ -154,13 +154,15 @@ async def chat_stream(body: ChatRequest) -> StreamingResponse:
 
     async def event_generator() -> Any:
         async for chunk in svc.stream(request):
-            data = json.dumps({
-                "session_id": chunk.session_id,
-                "delta": chunk.delta,
-                "model": chunk.model,
-                "done": chunk.done,
-                "metadata": chunk.metadata,
-            })
+            data = json.dumps(
+                {
+                    "session_id": chunk.session_id,
+                    "delta": chunk.delta,
+                    "model": chunk.model,
+                    "done": chunk.done,
+                    "metadata": chunk.metadata,
+                }
+            )
             yield f"data: {data}\n\n"
 
     return StreamingResponse(
@@ -195,6 +197,7 @@ async def list_models(runtime: str | None = None) -> ModelsResponse:
 
     # Resolve the runtime name for the response
     from app.kernel import kernel as k
+
     runtime_name = runtime or (
         k.runtime_manager.default_runtime_name
         if k.is_initialized and k.runtime_manager

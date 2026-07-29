@@ -18,7 +18,6 @@ Usage::
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 
@@ -57,7 +56,9 @@ class TemplateLoader:
 
     # ── Registration ──────────────────────────────────────────────────────────
 
-    def register(self, name: str, template_string: str, *, overwrite: bool = True) -> None:
+    def register(
+        self, name: str, template_string: str, *, overwrite: bool = True
+    ) -> None:
         """Register a template from a raw string.
 
         Args:
@@ -98,7 +99,9 @@ class TemplateLoader:
             candidate = self._user_dir / f"{name}.j2"
             if candidate.is_file():
                 text = candidate.read_text(encoding="utf-8")
-                logger.debug("template loaded from user dir", name=name, path=str(candidate))
+                logger.debug(
+                    "template loaded from user dir", name=name, path=str(candidate)
+                )
                 return text
 
         # 3. Built-in directory
@@ -173,9 +176,7 @@ class TemplateLoader:
         """Return names of all built-in file-based templates."""
         if not _BUILTIN_TEMPLATES_DIR.is_dir():
             return []
-        return sorted(
-            p.stem for p in _BUILTIN_TEMPLATES_DIR.glob("*.j2")
-        )
+        return sorted(p.stem for p in _BUILTIN_TEMPLATES_DIR.glob("*.j2"))
 
     def __repr__(self) -> str:
         return (

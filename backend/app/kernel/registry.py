@@ -79,9 +79,7 @@ class ComponentRegistry(Generic[T]):
             KeyError: If ``name`` is not registered.
         """
         if name not in self._entries:
-            raise KeyError(
-                f"{self._component_type} '{name}' is not registered."
-            )
+            raise KeyError(f"{self._component_type} '{name}' is not registered.")
         del self._entries[name]
         logger.info(
             f"{self._component_type} unregistered",

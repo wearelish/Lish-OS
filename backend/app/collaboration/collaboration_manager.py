@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Any
 
@@ -99,7 +99,7 @@ class CollaborationSession:
     merged_result: MergedResult | None = None
     coordination_result: CoordinationResult | None = None
     timeline: list[dict[str, Any]] = field(default_factory=list)
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     completed_at: datetime | None = None
     wall_duration_ms: float = 0.0
@@ -122,7 +122,9 @@ class CollaborationSession:
             "tasks": [t.to_dict() for t in self.tasks],
             "created_at": self.created_at.isoformat(),
             "started_at": self.started_at.isoformat() if self.started_at else None,
-            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "completed_at": self.completed_at.isoformat()
+            if self.completed_at
+            else None,
             "wall_duration_ms": round(self.wall_duration_ms, 1),
             "error": self.error,
             "metadata": self.metadata,
@@ -148,9 +150,9 @@ class CollaborationManager:
 
     def __init__(
         self,
-        employee_manager: "EmployeeManager",
-        task_planner: "TaskPlanner",
-        memory_manager: "MemoryManager | None" = None,
+        employee_manager: EmployeeManager,
+        task_planner: TaskPlanner,
+        memory_manager: MemoryManager | None = None,
     ) -> None:
         self._employee_manager = employee_manager
         self._task_planner = task_planner
@@ -212,7 +214,7 @@ class CollaborationManager:
         except Exception as exc:
             session.status = CollaborationStatus.FAILED
             session.error = str(exc)
-            session.completed_at = datetime.now(timezone.utc)
+            session.completed_at = datetime.now(UTC)
             self._failed_sessions += 1
             logger.error(
                 "collaboration session failed",
@@ -239,8 +241,7 @@ class CollaborationManager:
             "successful_sessions": self._successful_sessions,
             "failed_sessions": self._failed_sessions,
             "active_sessions": sum(
-                1 for s in self._sessions.values()
-                if not s.is_terminal
+                1 for s in self._sessions.values() if not s.is_terminal
             ),
         }
 
@@ -253,11 +254,12 @@ class CollaborationManager:
     ) -> None:
         """Internal: run a collaboration session end-to-end."""
         import time
+
         wall_start = time.monotonic()
 
         # ── Phase 1: Planning ─────────────────────────────────────────────────
         session.status = CollaborationStatus.PLANNING
-        session.started_at = datetime.now(timezone.utc)
+        session.started_at = datetime.now(UTC)
 
         logger.info(
             "collaboration: planning",
@@ -362,7 +364,7 @@ class CollaborationManager:
                 )
 
         session.status = CollaborationStatus.COMPLETED
-        session.completed_at = datetime.now(timezone.utc)
+        session.completed_at = datetime.now(UTC)
         session.wall_duration_ms = (time.monotonic() - wall_start) * 1000
         self._successful_sessions += 1
 
@@ -402,8 +404,9 @@ class CollaborationManager:
                 employee_type=plan_task.assigned_employee,
                 dependencies=list(plan_task.dependencies or []),
                 workspace_key=workspace_key or plan_task.id,
-                priority=getattr(plan_task, "priority", None) and
-                         plan_task.priority.value or 5,
+                priority=getattr(plan_task, "priority", None)
+                and plan_task.priority.value
+                or 5,
                 metadata={
                     "plan_task_status": plan_task.status.name
                     if hasattr(plan_task.status, "name")

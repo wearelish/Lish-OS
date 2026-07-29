@@ -26,7 +26,6 @@ from pydantic import Field
 
 from app.schemas.base import BaseSchema
 
-
 # ── Capability ────────────────────────────────────────────────────────────────
 
 
@@ -185,6 +184,4 @@ class EmployeeTypeListResponse(BaseSchema):
     """Response body for GET /api/v1/employees/types."""
 
     total: int = Field(description="Total number of registered types.")
-    types: list[EmployeeTypeSchema] = Field(
-        description="Registered employee types."
-    )
+    types: list[EmployeeTypeSchema] = Field(description="Registered employee types.")

@@ -72,14 +72,13 @@ import uuid
 
 import pytest
 
-from app.employees.planner import TaskPlanner, _PLAN_TEMPLATES
+from app.employees.planner import _PLAN_TEMPLATES, TaskPlanner
 from app.employees.task import (
     EmployeeTask,
     ExecutionPlan,
     TaskPriority,
     TaskStatus,
 )
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # TaskStatus / TaskPriority
@@ -172,10 +171,19 @@ def test_employee_task_to_dict_fields() -> None:
     task = _make_task()
     d = task.to_dict()
     required = [
-        "id", "title", "description", "assigned_employee",
-        "priority", "priority_value", "status", "dependencies",
-        "estimated_duration", "metadata", "created_at",
-        "started_at", "completed_at",
+        "id",
+        "title",
+        "description",
+        "assigned_employee",
+        "priority",
+        "priority_value",
+        "status",
+        "dependencies",
+        "estimated_duration",
+        "metadata",
+        "created_at",
+        "started_at",
+        "completed_at",
     ]
     for field in required:
         assert field in d, f"Missing field: {field}"
@@ -187,7 +195,9 @@ def test_employee_task_to_dict_fields() -> None:
 
 def test_employee_task_to_dict_priority_value() -> None:
     task = EmployeeTask(
-        title="High", description="x", assigned_employee="ceo",
+        title="High",
+        description="x",
+        assigned_employee="ceo",
         priority=TaskPriority.HIGH,
     )
     d = task.to_dict()
@@ -291,8 +301,12 @@ def test_execution_plan_employee_sequence_no_duplicates() -> None:
 
 
 def test_execution_plan_estimated_total_duration() -> None:
-    t1 = EmployeeTask(title="A", description="x", assigned_employee="a", estimated_duration=30)
-    t2 = EmployeeTask(title="B", description="y", assigned_employee="b", estimated_duration=60)
+    t1 = EmployeeTask(
+        title="A", description="x", assigned_employee="a", estimated_duration=30
+    )
+    t2 = EmployeeTask(
+        title="B", description="y", assigned_employee="b", estimated_duration=60
+    )
     plan = _make_plan([t1, t2])
     assert plan.estimated_total_duration == 90
 
@@ -301,9 +315,17 @@ def test_execution_plan_to_dict_shape() -> None:
     plan = _make_plan([_make_task()])
     d = plan.to_dict()
     required = [
-        "id", "goal", "category", "is_valid", "errors",
-        "total_tasks", "estimated_total_duration",
-        "employee_sequence", "tasks", "metadata", "created_at",
+        "id",
+        "goal",
+        "category",
+        "is_valid",
+        "errors",
+        "total_tasks",
+        "estimated_total_duration",
+        "employee_sequence",
+        "tasks",
+        "metadata",
+        "created_at",
     ]
     for field in required:
         assert field in d, f"Missing field: {field}"
@@ -393,7 +415,11 @@ def test_website_plan_sequence() -> None:
     plan = p.plan("Build a landing page")
     assert plan.category == "website"
     assert plan.employee_sequence() == [
-        "researcher", "designer", "developer", "marketing", "ceo"
+        "researcher",
+        "designer",
+        "developer",
+        "marketing",
+        "ceo",
     ]
     assert plan.total_tasks == 5
 
@@ -461,7 +487,9 @@ def test_plan_is_valid_for_all_categories() -> None:
         "Do something random",
     ]:
         plan = p.plan(goal)
-        assert plan.is_valid, f"Plan for '{goal}' should be valid. Errors: {plan.errors}"
+        assert plan.is_valid, (
+            f"Plan for '{goal}' should be valid. Errors: {plan.errors}"
+        )
         assert plan.errors == []
 
 
@@ -504,7 +532,7 @@ def test_plan_linear_dependency_chain() -> None:
         else:
             prev_id = plan.tasks[i - 1].id
             assert task.dependencies == [prev_id], (
-                f"Task {i} ({task.title!r}) should depend on task {i-1}"
+                f"Task {i} ({task.title!r}) should depend on task {i - 1}"
             )
 
 
@@ -576,7 +604,11 @@ def test_plan_invalid_with_unregistered_types() -> None:
     assert len(plan.errors) > 0
     # The error should mention an unregistered type
     errors_text = " ".join(plan.errors)
-    assert "designer" in errors_text or "developer" in errors_text or "marketing" in errors_text
+    assert (
+        "designer" in errors_text
+        or "developer" in errors_text
+        or "marketing" in errors_text
+    )
 
 
 def test_plan_valid_when_all_types_registered() -> None:
@@ -602,7 +634,9 @@ def test_update_registered_types() -> None:
     assert plan_before.is_valid is False
 
     # After update: all types registered
-    p.update_registered_types({"researcher", "designer", "developer", "marketing", "ceo"})
+    p.update_registered_types(
+        {"researcher", "designer", "developer", "marketing", "ceo"}
+    )
     plan_after = p.plan("Build a website")
     assert plan_after.is_valid is True
 
@@ -631,7 +665,15 @@ async def test_planner_health_supported_categories() -> None:
     p = TaskPlanner()
     h = await p.health()
     cats = h["supported_categories"]
-    for expected in ["software_development", "website", "api", "ui", "research", "marketing", "unknown"]:
+    for expected in [
+        "software_development",
+        "website",
+        "api",
+        "ui",
+        "research",
+        "marketing",
+        "unknown",
+    ]:
         assert expected in cats
 
 
@@ -673,7 +715,10 @@ def test_sprint_spec_example() -> None:
     assert any("design" in t.lower() for t in titles)
     assert any("develop" in t.lower() or "frontend" in t.lower() for t in titles)
     assert any("marketing" in t.lower() or "copy" in t.lower() for t in titles)
-    assert any("review" in t.lower() or "finalise" in t.lower() or "finalize" in t.lower() for t in titles)
+    assert any(
+        "review" in t.lower() or "finalise" in t.lower() or "finalize" in t.lower()
+        for t in titles
+    )
 
 
 def test_ready_tasks_integration() -> None:
@@ -721,7 +766,15 @@ def test_all_templates_produce_valid_plans() -> None:
 
 def test_all_template_categories_present() -> None:
     """_PLAN_TEMPLATES must define all seven categories."""
-    required = {"software_development", "website", "api", "ui", "research", "marketing", "unknown"}
+    required = {
+        "software_development",
+        "website",
+        "api",
+        "ui",
+        "research",
+        "marketing",
+        "unknown",
+    }
     assert required.issubset(set(_PLAN_TEMPLATES))
 
 
@@ -744,16 +797,26 @@ class TestClassifySoftwareDevelopment:
     # ── General coding / programming ─────────────────────────────────────────
 
     def test_coding_keyword(self) -> None:
-        assert self.p.classify("Help me with coding this module") == "software_development"
+        assert (
+            self.p.classify("Help me with coding this module") == "software_development"
+        )
 
     def test_programming_keyword(self) -> None:
-        assert self.p.classify("I need help programming a parser") == "software_development"
+        assert (
+            self.p.classify("I need help programming a parser")
+            == "software_development"
+        )
 
     def test_implement_keyword(self) -> None:
-        assert self.p.classify("Implement a binary search tree") == "software_development"
+        assert (
+            self.p.classify("Implement a binary search tree") == "software_development"
+        )
 
     def test_software_keyword(self) -> None:
-        assert self.p.classify("Build software for inventory tracking") == "software_development"
+        assert (
+            self.p.classify("Build software for inventory tracking")
+            == "software_development"
+        )
 
     # ── Debugging ────────────────────────────────────────────────────────────
 
@@ -761,64 +824,114 @@ class TestClassifySoftwareDevelopment:
         assert self.p.classify("Debug the login endpoint") == "software_development"
 
     def test_debugging_keyword(self) -> None:
-        assert self.p.classify("I need help debugging this crash") == "software_development"
+        assert (
+            self.p.classify("I need help debugging this crash")
+            == "software_development"
+        )
 
     def test_bug_keyword(self) -> None:
-        assert self.p.classify("Fix the bug in the payment service") == "software_development"
+        assert (
+            self.p.classify("Fix the bug in the payment service")
+            == "software_development"
+        )
 
     def test_fix_bug_phrase(self) -> None:
-        assert self.p.classify("Fix bug causing 500 errors on checkout") == "software_development"
+        assert (
+            self.p.classify("Fix bug causing 500 errors on checkout")
+            == "software_development"
+        )
 
     # ── Refactoring ──────────────────────────────────────────────────────────
 
     def test_refactor_keyword(self) -> None:
-        assert self.p.classify("Refactor the authentication module") == "software_development"
+        assert (
+            self.p.classify("Refactor the authentication module")
+            == "software_development"
+        )
 
     def test_refactoring_keyword(self) -> None:
-        assert self.p.classify("Refactoring the database layer for performance") == "software_development"
+        assert (
+            self.p.classify("Refactoring the database layer for performance")
+            == "software_development"
+        )
 
     # ── Testing ──────────────────────────────────────────────────────────────
 
     def test_unit_test_phrase(self) -> None:
-        assert self.p.classify("Write unit test for the order service") == "software_development"
+        assert (
+            self.p.classify("Write unit test for the order service")
+            == "software_development"
+        )
 
     def test_integration_test_phrase(self) -> None:
-        assert self.p.classify("Add integration test coverage for the API") == "software_development"
+        assert (
+            self.p.classify("Add integration test coverage for the API")
+            == "software_development"
+        )
 
     def test_e2e_test_phrase(self) -> None:
-        assert self.p.classify("Set up end-to-end test with Playwright") == "software_development"
+        assert (
+            self.p.classify("Set up end-to-end test with Playwright")
+            == "software_development"
+        )
 
     def test_pytest_keyword(self) -> None:
-        assert self.p.classify("Configure pytest for the backend") == "software_development"
+        assert (
+            self.p.classify("Configure pytest for the backend")
+            == "software_development"
+        )
 
     def test_jest_keyword(self) -> None:
-        assert self.p.classify("Write Jest tests for the React components") == "software_development"
+        assert (
+            self.p.classify("Write Jest tests for the React components")
+            == "software_development"
+        )
 
     def test_tdd_keyword(self) -> None:
-        assert self.p.classify("Use TDD to build the new feature") == "software_development"
+        assert (
+            self.p.classify("Use TDD to build the new feature")
+            == "software_development"
+        )
 
     def test_testing_keyword(self) -> None:
-        assert self.p.classify("Improve testing coverage for utils") == "software_development"
+        assert (
+            self.p.classify("Improve testing coverage for utils")
+            == "software_development"
+        )
 
     # ── Documentation ────────────────────────────────────────────────────────
 
     def test_docstring_keyword(self) -> None:
-        assert self.p.classify("Add docstring to all public methods") == "software_development"
+        assert (
+            self.p.classify("Add docstring to all public methods")
+            == "software_development"
+        )
 
     def test_documentation_keyword(self) -> None:
-        assert self.p.classify("Write documentation for the SDK") == "software_development"
+        assert (
+            self.p.classify("Write documentation for the SDK") == "software_development"
+        )
 
     def test_readme_keyword(self) -> None:
-        assert self.p.classify("Update the README for the new CLI") == "software_development"
+        assert (
+            self.p.classify("Update the README for the new CLI")
+            == "software_development"
+        )
 
     def test_docs_keyword(self) -> None:
-        assert self.p.classify("Generate docs from source comments") == "software_development"
+        assert (
+            self.p.classify("Generate docs from source comments")
+            == "software_development"
+        )
 
     # ── API development ──────────────────────────────────────────────────────
 
     def test_api_development_phrase(self) -> None:
         # "API development" contains "development" → software_development wins
-        assert self.p.classify("API development for the checkout flow") == "software_development"
+        assert (
+            self.p.classify("API development for the checkout flow")
+            == "software_development"
+        )
 
     def test_rest_api_phrase(self) -> None:
         assert self.p.classify("Build a REST API for user management") == "api"
@@ -829,81 +942,146 @@ class TestClassifySoftwareDevelopment:
 
     def test_backend_development_phrase(self) -> None:
         # "Backend development" contains "development" → software_development wins
-        assert self.p.classify("Backend development of the notifications service") == "software_development"
+        assert (
+            self.p.classify("Backend development of the notifications service")
+            == "software_development"
+        )
 
     # ── Frontend ─────────────────────────────────────────────────────────────
 
     def test_frontend_development_phrase(self) -> None:
-        assert self.p.classify("Frontend development for the dashboard") == "software_development"
+        assert (
+            self.p.classify("Frontend development for the dashboard")
+            == "software_development"
+        )
 
     def test_react_keyword(self) -> None:
-        assert self.p.classify("Build a React component for the sidebar") == "software_development"
+        assert (
+            self.p.classify("Build a React component for the sidebar")
+            == "software_development"
+        )
 
     def test_typescript_keyword(self) -> None:
-        assert self.p.classify("Migrate the codebase to TypeScript") == "software_development"
+        assert (
+            self.p.classify("Migrate the codebase to TypeScript")
+            == "software_development"
+        )
 
     def test_nextjs_keyword(self) -> None:
         assert self.p.classify("Build a page in Next.js") == "software_development"
 
     def test_html_css_keywords(self) -> None:
-        assert self.p.classify("Write the HTML and CSS for the email template") == "software_development"
+        assert (
+            self.p.classify("Write the HTML and CSS for the email template")
+            == "software_development"
+        )
 
     # ── DevOps ───────────────────────────────────────────────────────────────
 
     def test_devops_keyword(self) -> None:
-        assert self.p.classify("Set up DevOps pipeline for the project") == "software_development"
+        assert (
+            self.p.classify("Set up DevOps pipeline for the project")
+            == "software_development"
+        )
 
     def test_cicd_keyword(self) -> None:
-        assert self.p.classify("Configure CI/CD for automated deployments") == "software_development"
+        assert (
+            self.p.classify("Configure CI/CD for automated deployments")
+            == "software_development"
+        )
 
     def test_dockerfile_keyword(self) -> None:
-        assert self.p.classify("Write a Dockerfile for the service") == "software_development"
+        assert (
+            self.p.classify("Write a Dockerfile for the service")
+            == "software_development"
+        )
 
     def test_docker_keyword(self) -> None:
-        assert self.p.classify("Containerise the app using Docker") == "software_development"
+        assert (
+            self.p.classify("Containerise the app using Docker")
+            == "software_development"
+        )
 
     def test_kubernetes_keyword(self) -> None:
-        assert self.p.classify("Deploy to Kubernetes with Helm charts") == "software_development"
+        assert (
+            self.p.classify("Deploy to Kubernetes with Helm charts")
+            == "software_development"
+        )
 
     def test_k8s_keyword(self) -> None:
-        assert self.p.classify("Write k8s manifests for the backend") == "software_development"
+        assert (
+            self.p.classify("Write k8s manifests for the backend")
+            == "software_development"
+        )
 
     def test_terraform_keyword(self) -> None:
-        assert self.p.classify("Write Terraform modules for AWS infra") == "software_development"
+        assert (
+            self.p.classify("Write Terraform modules for AWS infra")
+            == "software_development"
+        )
 
     def test_github_actions_phrase(self) -> None:
-        assert self.p.classify("Set up GitHub Actions for tests") == "software_development"
+        assert (
+            self.p.classify("Set up GitHub Actions for tests") == "software_development"
+        )
 
     def test_bash_script_phrase(self) -> None:
-        assert self.p.classify("Write a bash script for log rotation") == "software_development"
+        assert (
+            self.p.classify("Write a bash script for log rotation")
+            == "software_development"
+        )
 
     # ── SQL / Database ───────────────────────────────────────────────────────
 
     def test_sql_keyword(self) -> None:
-        assert self.p.classify("Optimise the SQL query for the reports page") == "software_development"
+        assert (
+            self.p.classify("Optimise the SQL query for the reports page")
+            == "software_development"
+        )
 
     def test_schema_keyword(self) -> None:
-        assert self.p.classify("Design the database schema for orders") == "software_development"
+        assert (
+            self.p.classify("Design the database schema for orders")
+            == "software_development"
+        )
 
     def test_migration_keyword(self) -> None:
-        assert self.p.classify("Write a migration to add the users table") == "software_development"
+        assert (
+            self.p.classify("Write a migration to add the users table")
+            == "software_development"
+        )
 
     def test_orm_keyword(self) -> None:
-        assert self.p.classify("Set up ORM models for the new entities") == "software_development"
+        assert (
+            self.p.classify("Set up ORM models for the new entities")
+            == "software_development"
+        )
 
     # ── Scripting ────────────────────────────────────────────────────────────
 
     def test_script_keyword(self) -> None:
-        assert self.p.classify("Write a script to parse CSV files") == "software_development"
+        assert (
+            self.p.classify("Write a script to parse CSV files")
+            == "software_development"
+        )
 
     def test_scripting_keyword(self) -> None:
-        assert self.p.classify("Scripting the data ingestion pipeline") == "software_development"
+        assert (
+            self.p.classify("Scripting the data ingestion pipeline")
+            == "software_development"
+        )
 
     def test_python_script_phrase(self) -> None:
-        assert self.p.classify("Build a python script for weekly reports") == "software_development"
+        assert (
+            self.p.classify("Build a python script for weekly reports")
+            == "software_development"
+        )
 
     def test_cli_tool_phrase(self) -> None:
-        assert self.p.classify("Create a CLI tool for deployments") == "software_development"
+        assert (
+            self.p.classify("Create a CLI tool for deployments")
+            == "software_development"
+        )
 
     # ── Case-insensitivity ───────────────────────────────────────────────────
 
@@ -914,7 +1092,9 @@ class TestClassifySoftwareDevelopment:
         assert self.p.classify("Refactor The Auth Module") == "software_development"
 
     def test_all_caps_sql(self) -> None:
-        assert self.p.classify("WRITE SQL QUERIES FOR REPORTING") == "software_development"
+        assert (
+            self.p.classify("WRITE SQL QUERIES FOR REPORTING") == "software_development"
+        )
 
     # ── Word-boundary safety ─────────────────────────────────────────────────
 
@@ -982,7 +1162,9 @@ class TestClassifySoftwareDevelopment:
         """The primary implementation task must carry CRITICAL priority."""
         plan = self.p.plan("Implement OAuth2 authentication")
         developer_tasks = [t for t in plan.tasks if t.assigned_employee == "developer"]
-        critical_tasks = [t for t in developer_tasks if t.priority == TaskPriority.CRITICAL]
+        critical_tasks = [
+            t for t in developer_tasks if t.priority == TaskPriority.CRITICAL
+        ]
         assert len(critical_tasks) >= 1, (
             "At least one developer task should have CRITICAL priority"
         )
@@ -990,6 +1172,7 @@ class TestClassifySoftwareDevelopment:
     def test_software_development_health_includes_category(self) -> None:
         """health() supported_categories must include software_development."""
         import asyncio
+
         p = TaskPlanner()
         h = asyncio.run(p.health())
         assert "software_development" in h["supported_categories"]

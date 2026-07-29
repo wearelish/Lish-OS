@@ -63,7 +63,9 @@ class MemoryManager:
                 await self._providers[name].shutdown()
                 logger.info("memory provider shut down", name=name)
             except Exception as exc:
-                logger.error("memory provider shutdown error", name=name, error=str(exc))
+                logger.error(
+                    "memory provider shutdown error", name=name, error=str(exc)
+                )
         self._providers.clear()
         self._default = None
         self._initialized = False
@@ -120,9 +122,7 @@ class MemoryManager:
             KeyError: If the provider is not registered.
         """
         if name not in self._providers:
-            raise KeyError(
-                f"Cannot set default — provider '{name}' is not registered."
-            )
+            raise KeyError(f"Cannot set default — provider '{name}' is not registered.")
         self._default = name
         logger.info("default memory provider set", name=name)
 
@@ -150,7 +150,8 @@ class MemoryManager:
         """
         provider = self._get_provider(provider_name)
         await provider.set(
-            key, content,
+            key,
+            content,
             namespace=namespace,
             ttl_seconds=ttl_seconds,
             **metadata,

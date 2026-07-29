@@ -34,7 +34,7 @@ from __future__ import annotations
 import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Any
 
@@ -66,11 +66,11 @@ class EmployeeState(Enum):
         SHUTDOWN      → IDLE        (via start() to restart)
     """
 
-    UNINITIALIZED = auto()   # Constructed but initialize() not yet called
-    IDLE = auto()            # Ready to accept tasks
-    WORKING = auto()         # Currently executing a task
-    ERROR = auto()           # Last task failed; recovery possible
-    SHUTDOWN = auto()        # stop() has been called
+    UNINITIALIZED = auto()  # Constructed but initialize() not yet called
+    IDLE = auto()  # Ready to accept tasks
+    WORKING = auto()  # Currently executing a task
+    ERROR = auto()  # Last task failed; recovery possible
+    SHUTDOWN = auto()  # stop() has been called
 
 
 @dataclass
@@ -192,9 +192,7 @@ class TaskContext:
     tools_allowed: list[str] = field(default_factory=list)
     history: list[dict[str, str]] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
-    created_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
 @dataclass
@@ -222,9 +220,7 @@ class TaskResult:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def failure(
-        cls, task_id: str, error: str, **metadata: Any
-    ) -> "TaskResult":
+    def failure(cls, task_id: str, error: str, **metadata: Any) -> TaskResult:
         """Create a failed TaskResult."""
         return cls(task_id=task_id, success=False, error=error, metadata=metadata)
 
@@ -251,6 +247,7 @@ def employee_type(type_name: str) -> Any:
     Returns:
         A class decorator.
     """
+
     def decorator(cls: type) -> type:
         cls.employee_type = type_name
         # Register in the global discovery set
@@ -261,6 +258,7 @@ def employee_type(type_name: str) -> Any:
             cls=cls.__name__,
         )
         return cls
+
     return decorator
 
 
@@ -304,10 +302,10 @@ class BaseEmployee(ABC):
         self,
         config: EmployeeConfig,
         *,
-        runtime: "RuntimeManager | None" = None,
-        memory: "MemoryManager | None" = None,
-        tools: "ToolManager | None" = None,
-        prompts: "PromptManager | None" = None,
+        runtime: RuntimeManager | None = None,
+        memory: MemoryManager | None = None,
+        tools: ToolManager | None = None,
+        prompts: PromptManager | None = None,
     ) -> None:
         self.config = config
         self._runtime = runtime
@@ -317,7 +315,7 @@ class BaseEmployee(ABC):
         self._state = EmployeeState.UNINITIALIZED
         self._tasks_run: int = 0
         self._tasks_failed: int = 0
-        self._created_at: datetime = datetime.now(timezone.utc)
+        self._created_at: datetime = datetime.now(UTC)
         self._started_at: datetime | None = None
         self._tool_executions: list[dict[str, Any]] = []  # accumulated per task
         self._logger = get_logger(
@@ -370,8 +368,7 @@ class BaseEmployee(ABC):
         """
         if self._state == EmployeeState.UNINITIALIZED:
             raise RuntimeError(
-                "start() called before initialize(). "
-                "Call initialize() first."
+                "start() called before initialize(). Call initialize() first."
             )
         if self._state == EmployeeState.WORKING:
             raise RuntimeError(
@@ -385,7 +382,7 @@ class BaseEmployee(ABC):
             from_state=self._state.name,
         )
         self._state = EmployeeState.IDLE
-        self._started_at = datetime.now(timezone.utc)
+        self._started_at = datetime.now(UTC)
         self._logger.info(
             "employee started",
             employee=self.config.name,
@@ -506,6 +503,7 @@ class BaseEmployee(ABC):
         )
 
         import time
+
         start_ns = time.monotonic_ns()
         self._state = EmployeeState.WORKING
         self._tool_executions = []  # reset per-task execution log
@@ -554,9 +552,9 @@ class BaseEmployee(ABC):
         tool_name: str,
         params: dict[str, Any] | None = None,
         *,
-        ctx: "TaskContext | None" = None,
+        ctx: TaskContext | None = None,
         metadata: dict[str, Any] | None = None,
-    ) -> "ToolExecutionResult":
+    ) -> ToolExecutionResult:
         """Execute a registered tool through the injected ToolManager.
 
         This is the **only** way employees should invoke tools.  Direct

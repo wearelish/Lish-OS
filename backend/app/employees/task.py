@@ -23,10 +23,9 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum, auto
 from typing import Any
-
 
 # ── Enums ─────────────────────────────────────────────────────────────────────
 
@@ -42,12 +41,12 @@ class TaskStatus(Enum):
         Any         → CANCELLED    (plan cancelled before task started)
     """
 
-    PENDING = auto()       # Waiting for dependencies to complete
-    IN_PROGRESS = auto()   # Currently being executed
-    COMPLETED = auto()     # Finished successfully
-    FAILED = auto()        # Finished with an error
-    SKIPPED = auto()       # Bypassed because a dependency failed
-    CANCELLED = auto()     # Plan was cancelled before this task ran
+    PENDING = auto()  # Waiting for dependencies to complete
+    IN_PROGRESS = auto()  # Currently being executed
+    COMPLETED = auto()  # Finished successfully
+    FAILED = auto()  # Finished with an error
+    SKIPPED = auto()  # Bypassed because a dependency failed
+    CANCELLED = auto()  # Plan was cancelled before this task ran
 
 
 class TaskPriority(Enum):
@@ -62,16 +61,16 @@ class TaskPriority(Enum):
     HIGH = 8
     CRITICAL = 10
 
-    def __lt__(self, other: "TaskPriority") -> bool:
+    def __lt__(self, other: TaskPriority) -> bool:
         return self.value < other.value
 
-    def __le__(self, other: "TaskPriority") -> bool:
+    def __le__(self, other: TaskPriority) -> bool:
         return self.value <= other.value
 
-    def __gt__(self, other: "TaskPriority") -> bool:
+    def __gt__(self, other: TaskPriority) -> bool:
         return self.value > other.value
 
-    def __ge__(self, other: "TaskPriority") -> bool:
+    def __ge__(self, other: TaskPriority) -> bool:
         return self.value >= other.value
 
 
@@ -104,11 +103,9 @@ class EmployeeTask:
     priority: TaskPriority = TaskPriority.MEDIUM
     status: TaskStatus = TaskStatus.PENDING
     dependencies: list[str] = field(default_factory=list)
-    estimated_duration: int = 0          # minutes; 0 = unknown
+    estimated_duration: int = 0  # minutes; 0 = unknown
     metadata: dict[str, Any] = field(default_factory=dict)
-    created_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     completed_at: datetime | None = None
 
@@ -140,7 +137,9 @@ class EmployeeTask:
             "metadata": self.metadata,
             "created_at": self.created_at.isoformat(),
             "started_at": self.started_at.isoformat() if self.started_at else None,
-            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "completed_at": self.completed_at.isoformat()
+            if self.completed_at
+            else None,
         }
 
     def __repr__(self) -> str:
@@ -179,9 +178,7 @@ class ExecutionPlan:
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     category: str = "unknown"
     metadata: dict[str, Any] = field(default_factory=dict)
-    created_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     is_valid: bool = True
     errors: list[str] = field(default_factory=list)
 
@@ -217,8 +214,7 @@ class ExecutionPlan:
         """
         done = completed_ids or set()
         return [
-            t for t in self.tasks
-            if t.status == TaskStatus.PENDING and t.is_ready(done)
+            t for t in self.tasks if t.status == TaskStatus.PENDING and t.is_ready(done)
         ]
 
     def employee_sequence(self) -> list[str]:

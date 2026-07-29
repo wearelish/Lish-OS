@@ -38,12 +38,10 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
-
-from app.employees.aggregator import AggregatedResult, ResultAggregator, TaskOutput
+from app.employees.aggregator import AggregatedResult, ResultAggregator
 from app.employees.dispatcher import DispatchResult, DispatchStatus, DispatchSummary
 from app.employees.executor import (
     ExecutionError,
@@ -60,6 +58,7 @@ from app.employees.executor import (
 
 def _make_task_result(success: bool = True, output: str = "Done!"):
     from app.employees.base_employee import TaskResult
+
     return TaskResult(
         task_id=str(uuid.uuid4()),
         output=output,
@@ -77,7 +76,9 @@ def _make_manager(output: str = "Done!", success: bool = True) -> MagicMock:
     employee = MagicMock()
     employee.config = MagicMock()
     employee.config.id = str(uuid.uuid4())
-    employee.run = AsyncMock(return_value=_make_task_result(success=success, output=output))
+    employee.run = AsyncMock(
+        return_value=_make_task_result(success=success, output=output)
+    )
     employee.start = AsyncMock()
     manager.start_employee = AsyncMock(return_value=employee)
     manager.stop_employee = AsyncMock()
@@ -97,7 +98,9 @@ def _dr(
         task_id=task_id,
         status=status,
         employee_type=employee if status == DispatchStatus.DISPATCHED else None,
-        employee_class_name=f"{employee.capitalize()}Employee" if status == DispatchStatus.DISPATCHED else None,
+        employee_class_name=f"{employee.capitalize()}Employee"
+        if status == DispatchStatus.DISPATCHED
+        else None,
         task_title=title,
         task_description=description,
         dependencies=deps or [],
@@ -135,10 +138,12 @@ def _make_exec_result(
     return r
 
 
-def _make_exec_summary(results: list[ExecutionResult], goal: str = "Test goal") -> ExecutionSummary:
+def _make_exec_summary(
+    results: list[ExecutionResult], goal: str = "Test goal"
+) -> ExecutionSummary:
     s = ExecutionSummary(plan_id=str(uuid.uuid4()), plan_goal=goal)
     s.results = results
-    s.completed_at = datetime.now(timezone.utc)
+    s.completed_at = datetime.now(UTC)
     return s
 
 
@@ -182,16 +187,18 @@ async def test_linear_chain_executes_in_order() -> None:
 
     mgr = MagicMock()
     mgr._initialized = True
-    mgr.start_employee = AsyncMock(side_effect=lambda **kw: make_emp(kw.get("type_name", "")))
+    mgr.start_employee = AsyncMock(
+        side_effect=lambda **kw: make_emp(kw.get("type_name", ""))
+    )
     mgr.stop_employee = AsyncMock()
 
     executor = TaskExecutor(employee_manager=mgr, max_retries=0, retry_delay=0.0)
 
     a, b, c = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
     summary = _summary(
-        _dr(a, deps=[],  title="Research", description="Step A"),
-        _dr(b, deps=[a], title="Develop",  description="Step B"),
-        _dr(c, deps=[b], title="Review",   description="Step C"),
+        _dr(a, deps=[], title="Research", description="Step A"),
+        _dr(b, deps=[a], title="Develop", description="Step B"),
+        _dr(c, deps=[b], title="Review", description="Step C"),
     )
 
     result = await executor.execute(summary)
@@ -233,7 +240,7 @@ async def test_fan_out_after_shared_dependency() -> None:
     b = str(uuid.uuid4())
     c = str(uuid.uuid4())
     summary = _summary(
-        _dr(a, deps=[],  title="A", description="common dep"),
+        _dr(a, deps=[], title="A", description="common dep"),
         _dr(b, deps=[a], title="B", description="fan-out B"),
         _dr(c, deps=[a], title="C", description="fan-out C"),
     )
@@ -256,9 +263,9 @@ async def test_results_in_original_plan_order() -> None:
     ids = [str(uuid.uuid4()) for _ in range(4)]
     # Tasks 0,2 have no deps; tasks 1,3 depend on 0 and 2 respectively
     summary = _summary(
-        _dr(ids[0], deps=[],       title="P0"),
+        _dr(ids[0], deps=[], title="P0"),
         _dr(ids[1], deps=[ids[0]], title="P1"),
-        _dr(ids[2], deps=[],       title="P2"),
+        _dr(ids[2], deps=[], title="P2"),
         _dr(ids[3], deps=[ids[2]], title="P3"),
     )
 
@@ -335,10 +342,13 @@ async def test_circular_dependency_guard_releases_as_skipped() -> None:
 
 def test_aggregate_all_success_is_successful() -> None:
     agg = ResultAggregator()
-    summary = _make_exec_summary([
-        _make_exec_result("Research", output="Findings here."),
-        _make_exec_result("Develop",  output="Code written."),
-    ], goal="Build a product")
+    summary = _make_exec_summary(
+        [
+            _make_exec_result("Research", output="Findings here."),
+            _make_exec_result("Develop", output="Code written."),
+        ],
+        goal="Build a product",
+    )
 
     result = agg.aggregate(summary, plan_goal="Build a product")
 
@@ -352,10 +362,15 @@ def test_aggregate_all_success_is_successful() -> None:
 
 def test_aggregate_partial_failure_not_successful() -> None:
     agg = ResultAggregator()
-    summary = _make_exec_summary([
-        _make_exec_result("Research", output="Findings."),
-        _make_exec_result("Deploy", status=ExecutionStatus.FAILED, error_msg="No runtime"),
-    ], goal="Deploy app")
+    summary = _make_exec_summary(
+        [
+            _make_exec_result("Research", output="Findings."),
+            _make_exec_result(
+                "Deploy", status=ExecutionStatus.FAILED, error_msg="No runtime"
+            ),
+        ],
+        goal="Deploy app",
+    )
 
     result = agg.aggregate(summary, plan_goal="Deploy app")
 
@@ -368,14 +383,18 @@ def test_aggregate_partial_failure_not_successful() -> None:
 
 def test_aggregate_all_skipped_produces_fallback_narrative() -> None:
     agg = ResultAggregator()
-    summary = _make_exec_summary([
-        _make_exec_result("T1", status=ExecutionStatus.SKIPPED, output=""),
-        _make_exec_result("T2", status=ExecutionStatus.SKIPPED, output=""),
-    ])
+    summary = _make_exec_summary(
+        [
+            _make_exec_result("T1", status=ExecutionStatus.SKIPPED, output=""),
+            _make_exec_result("T2", status=ExecutionStatus.SKIPPED, output=""),
+        ]
+    )
 
     result = agg.aggregate(summary, plan_goal="")
 
-    assert "skipped" in result.narrative.lower() or "no tasks" in result.narrative.lower()
+    assert (
+        "skipped" in result.narrative.lower() or "no tasks" in result.narrative.lower()
+    )
 
 
 def test_narrative_contains_goal_as_heading() -> None:
@@ -389,10 +408,15 @@ def test_narrative_contains_goal_as_heading() -> None:
 
 def test_narrative_contains_employee_attributed_sections() -> None:
     agg = ResultAggregator()
-    summary = _make_exec_summary([
-        _make_exec_result("Market Research", output="Findings.", employee_type="researcher"),
-        _make_exec_result("Code Review",     output="LGTM.",     employee_type="developer"),
-    ], goal="Build feature")
+    summary = _make_exec_summary(
+        [
+            _make_exec_result(
+                "Market Research", output="Findings.", employee_type="researcher"
+            ),
+            _make_exec_result("Code Review", output="LGTM.", employee_type="developer"),
+        ],
+        goal="Build feature",
+    )
 
     result = agg.aggregate(summary, plan_goal="Build feature")
 
@@ -404,10 +428,14 @@ def test_narrative_contains_employee_attributed_sections() -> None:
 
 def test_narrative_contains_failures_section() -> None:
     agg = ResultAggregator()
-    summary = _make_exec_summary([
-        _make_exec_result("Research", output="ok"),
-        _make_exec_result("Deploy", status=ExecutionStatus.FAILED, error_msg="timeout"),
-    ])
+    summary = _make_exec_summary(
+        [
+            _make_exec_result("Research", output="ok"),
+            _make_exec_result(
+                "Deploy", status=ExecutionStatus.FAILED, error_msg="timeout"
+            ),
+        ]
+    )
 
     result = agg.aggregate(summary, plan_goal="Deploy")
 
@@ -427,11 +455,13 @@ def test_task_outputs_count_matches_results() -> None:
 
 def test_task_output_is_successful_property() -> None:
     agg = ResultAggregator()
-    summary = _make_exec_summary([
-        _make_exec_result("Pass", status=ExecutionStatus.SUCCESS),
-        _make_exec_result("Fail", status=ExecutionStatus.FAILED, error_msg="err"),
-        _make_exec_result("Skip", status=ExecutionStatus.SKIPPED),
-    ])
+    summary = _make_exec_summary(
+        [
+            _make_exec_result("Pass", status=ExecutionStatus.SUCCESS),
+            _make_exec_result("Fail", status=ExecutionStatus.FAILED, error_msg="err"),
+            _make_exec_result("Skip", status=ExecutionStatus.SKIPPED),
+        ]
+    )
 
     result = agg.aggregate(summary)
 
@@ -450,10 +480,12 @@ def test_error_summary_is_none_on_full_success() -> None:
 
 def test_error_summary_lists_all_failed_tasks() -> None:
     agg = ResultAggregator()
-    summary = _make_exec_summary([
-        _make_exec_result("T1", status=ExecutionStatus.FAILED, error_msg="err1"),
-        _make_exec_result("T2", status=ExecutionStatus.FAILED, error_msg="err2"),
-    ])
+    summary = _make_exec_summary(
+        [
+            _make_exec_result("T1", status=ExecutionStatus.FAILED, error_msg="err1"),
+            _make_exec_result("T2", status=ExecutionStatus.FAILED, error_msg="err2"),
+        ]
+    )
     result = agg.aggregate(summary)
     assert "T1" in result.error_summary
     assert "T2" in result.error_summary
@@ -473,9 +505,9 @@ async def test_aggregator_health_returns_healthy() -> None:
 def test_aggregator_counters_increment() -> None:
     agg = ResultAggregator()
     success_summary = _make_exec_summary([_make_exec_result(output="ok")])
-    fail_summary = _make_exec_summary([
-        _make_exec_result("X", status=ExecutionStatus.FAILED, error_msg="e")
-    ])
+    fail_summary = _make_exec_summary(
+        [_make_exec_result("X", status=ExecutionStatus.FAILED, error_msg="e")]
+    )
 
     agg.aggregate(success_summary)
     agg.aggregate(success_summary)
@@ -491,8 +523,18 @@ def test_task_output_to_dict_shape() -> None:
     summary = _make_exec_summary([_make_exec_result(output="hello")])
     result = agg.aggregate(summary)
     d = result.task_outputs[0].to_dict()
-    for key in ("task_id", "dispatch_id", "task_title", "employee_type",
-                "output", "status", "error", "duration_ms", "retries", "metadata"):
+    for key in (
+        "task_id",
+        "dispatch_id",
+        "task_title",
+        "employee_type",
+        "output",
+        "status",
+        "error",
+        "duration_ms",
+        "retries",
+        "metadata",
+    ):
         assert key in d, f"Missing key: {key}"
 
 
@@ -501,10 +543,20 @@ def test_aggregated_result_to_dict_shape() -> None:
     summary = _make_exec_summary([_make_exec_result()])
     result = agg.aggregate(summary, plan_goal="test")
     d = result.to_dict()
-    for key in ("goal", "narrative", "task_outputs", "is_successful",
-                "total_tasks", "successful_count", "failed_count",
-                "skipped_count", "total_duration_ms", "error_summary",
-                "metadata", "aggregated_at"):
+    for key in (
+        "goal",
+        "narrative",
+        "task_outputs",
+        "is_successful",
+        "total_tasks",
+        "successful_count",
+        "failed_count",
+        "skipped_count",
+        "total_duration_ms",
+        "error_summary",
+        "metadata",
+        "aggregated_at",
+    ):
         assert key in d, f"Missing key: {key}"
 
 
@@ -513,7 +565,9 @@ def test_aggregated_result_to_dict_shape() -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def _make_workforce_plan(goal: str = "Test goal", category: str = "research") -> MagicMock:
+def _make_workforce_plan(
+    goal: str = "Test goal", category: str = "research"
+) -> MagicMock:
     plan = MagicMock()
     plan.id = str(uuid.uuid4())
     plan.goal = goal
@@ -575,9 +629,13 @@ def test_adapt_summary_failure_with_aggregator() -> None:
     orch = Orchestrator()
     orch._result_aggregator = ResultAggregator()
 
-    exec_summary = _make_exec_summary([
-        _make_exec_result("Deploy", status=ExecutionStatus.FAILED, error_msg="timeout"),
-    ])
+    exec_summary = _make_exec_summary(
+        [
+            _make_exec_result(
+                "Deploy", status=ExecutionStatus.FAILED, error_msg="timeout"
+            ),
+        ]
+    )
     workforce_plan = _make_workforce_plan()
 
     result = orch._adapt_summary(
@@ -597,9 +655,13 @@ def test_adapt_summary_failure_without_aggregator() -> None:
 
     orch = Orchestrator()
 
-    exec_summary = _make_exec_summary([
-        _make_exec_result("Deploy", status=ExecutionStatus.FAILED, error_msg="no runtime"),
-    ])
+    exec_summary = _make_exec_summary(
+        [
+            _make_exec_result(
+                "Deploy", status=ExecutionStatus.FAILED, error_msg="no runtime"
+            ),
+        ]
+    )
     workforce_plan = _make_workforce_plan()
 
     result = orch._adapt_summary(
@@ -641,19 +703,33 @@ def test_adapt_summary_metadata_contains_plan_fields() -> None:
 
 async def test_integration_independent_tasks_pipeline() -> None:
     """Research plan: researcher + ceo, no deps between them — run in parallel."""
+    from app.employees.base_employee import (
+        BaseEmployee,
+        TaskContext,
+        TaskResult,
+    )
     from app.employees.dispatcher import TaskDispatcher
     from app.employees.employee_registry import EmployeeRegistry
-    from app.employees.base_employee import BaseEmployee, EmployeeConfig, TaskContext, TaskResult
 
     # Build stub registry
     reg = EmployeeRegistry()
     for name in ("researcher", "ceo"):
+
         async def _exec(self, ctx: TaskContext) -> TaskResult:
-            return TaskResult(task_id=ctx.task_id, output=f"{self.employee_type}: done", success=True)
-        cls = type(f"{name.capitalize()}Stub", (BaseEmployee,), {
-            "employee_type": name, "description": f"{name} stub",
-            "capabilities": [], "_execute": _exec,
-        })
+            return TaskResult(
+                task_id=ctx.task_id, output=f"{self.employee_type}: done", success=True
+            )
+
+        cls = type(
+            f"{name.capitalize()}Stub",
+            (BaseEmployee,),
+            {
+                "employee_type": name,
+                "description": f"{name} stub",
+                "capabilities": [],
+                "_execute": _exec,
+            },
+        )
         reg.register_type(name, cls)
 
     mgr = _make_manager(output="stub output")
@@ -663,6 +739,7 @@ async def test_integration_independent_tasks_pipeline() -> None:
     aggregator = ResultAggregator()
 
     from app.employees.planner import TaskPlanner
+
     planner = TaskPlanner(registered_types={"researcher", "ceo"})
     plan = planner.plan("Research competitor pricing models")
 
@@ -680,18 +757,34 @@ async def test_integration_independent_tasks_pipeline() -> None:
 
 async def test_integration_linear_chain_pipeline() -> None:
     """Software dev plan: researcher → developer × 2 → ceo (linear chain)."""
+    from app.employees.base_employee import (
+        BaseEmployee,
+        TaskContext,
+        TaskResult,
+    )
     from app.employees.dispatcher import TaskDispatcher
     from app.employees.employee_registry import EmployeeRegistry
-    from app.employees.base_employee import BaseEmployee, EmployeeConfig, TaskContext, TaskResult
 
     reg = EmployeeRegistry()
     for name in ("researcher", "developer", "ceo"):
+
         async def _exec(self, ctx: TaskContext) -> TaskResult:
-            return TaskResult(task_id=ctx.task_id, output=f"{self.employee_type}: result", success=True)
-        cls = type(f"{name.capitalize()}Stub", (BaseEmployee,), {
-            "employee_type": name, "description": f"{name} stub",
-            "capabilities": [], "_execute": _exec,
-        })
+            return TaskResult(
+                task_id=ctx.task_id,
+                output=f"{self.employee_type}: result",
+                success=True,
+            )
+
+        cls = type(
+            f"{name.capitalize()}Stub",
+            (BaseEmployee,),
+            {
+                "employee_type": name,
+                "description": f"{name} stub",
+                "capabilities": [],
+                "_execute": _exec,
+            },
+        )
         reg.register_type(name, cls)
 
     mgr = _make_manager(output="step output")
@@ -700,6 +793,7 @@ async def test_integration_linear_chain_pipeline() -> None:
     aggregator = ResultAggregator()
 
     from app.employees.planner import TaskPlanner
+
     planner = TaskPlanner(registered_types={"researcher", "developer", "ceo"})
     plan = planner.plan("Implement a user authentication module")
 
@@ -724,19 +818,27 @@ async def test_integration_linear_chain_pipeline() -> None:
 
 async def test_integration_partial_failure_aggregated() -> None:
     """When one employee type is missing from registry, that task fails gracefully."""
+    from app.employees.base_employee import BaseEmployee, TaskContext, TaskResult
     from app.employees.dispatcher import TaskDispatcher
     from app.employees.employee_registry import EmployeeRegistry
-    from app.employees.base_employee import BaseEmployee, TaskContext, TaskResult
 
     reg = EmployeeRegistry()
     # Only register ceo — researcher + developer will fail dispatch
     for name in ("ceo",):
+
         async def _exec(self, ctx: TaskContext) -> TaskResult:
             return TaskResult(task_id=ctx.task_id, output="ceo done", success=True)
-        cls = type("CeoStub", (BaseEmployee,), {
-            "employee_type": name, "description": "ceo stub",
-            "capabilities": [], "_execute": _exec,
-        })
+
+        cls = type(
+            "CeoStub",
+            (BaseEmployee,),
+            {
+                "employee_type": name,
+                "description": "ceo stub",
+                "capabilities": [],
+                "_execute": _exec,
+            },
+        )
         reg.register_type(name, cls)
 
     mgr = _make_manager()
@@ -745,6 +847,7 @@ async def test_integration_partial_failure_aggregated() -> None:
     aggregator = ResultAggregator()
 
     from app.employees.planner import TaskPlanner
+
     planner = TaskPlanner()
     plan = planner.plan("Implement a user authentication module")
 

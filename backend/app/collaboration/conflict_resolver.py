@@ -41,11 +41,11 @@ Design
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum, auto
-from typing import Any, Sequence
-
+from typing import Any
 
 # ── Enums ─────────────────────────────────────────────────────────────────────
 
@@ -62,9 +62,9 @@ class ConflictType(Enum):
 class ResolutionStrategy(Enum):
     """How the conflict was or should be resolved."""
 
-    AUTO_RESOLVED = auto()       # Resolver chose the preferred output
-    ESCALATED_TO_PLANNER = auto() # Needs planner intervention
-    MERGED = auto()              # Both kept with conflict annotation
+    AUTO_RESOLVED = auto()  # Resolver chose the preferred output
+    ESCALATED_TO_PLANNER = auto()  # Needs planner intervention
+    MERGED = auto()  # Both kept with conflict annotation
 
 
 # ── Value objects ─────────────────────────────────────────────────────────────
@@ -93,7 +93,7 @@ class Conflict:
     description: str
     resolution: ResolutionStrategy
     resolution_detail: str = ""
-    detected_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    detected_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     resolved: bool = False
 
     def to_dict(self) -> dict[str, Any]:
@@ -125,7 +125,7 @@ class ConflictReport:
 
     collaboration_id: str
     conflicts: list[Conflict] = field(default_factory=list)
-    generated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    generated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     @property
     def total(self) -> int:
@@ -134,22 +134,23 @@ class ConflictReport:
     @property
     def auto_resolved(self) -> int:
         return sum(
-            1 for c in self.conflicts
+            1
+            for c in self.conflicts
             if c.resolution == ResolutionStrategy.AUTO_RESOLVED
         )
 
     @property
     def escalated(self) -> int:
         return sum(
-            1 for c in self.conflicts
+            1
+            for c in self.conflicts
             if c.resolution == ResolutionStrategy.ESCALATED_TO_PLANNER
         )
 
     @property
     def merged(self) -> int:
         return sum(
-            1 for c in self.conflicts
-            if c.resolution == ResolutionStrategy.MERGED
+            1 for c in self.conflicts if c.resolution == ResolutionStrategy.MERGED
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -168,14 +169,22 @@ class ConflictReport:
 
 # Pairs of terms that suggest contradictory conclusions.
 _CONTRADICTION_PAIRS: list[tuple[frozenset[str], frozenset[str]]] = [
-    (frozenset({"secure", "safe", "no vulnerability"}),
-     frozenset({"insecure", "vulnerable", "risk", "weakness"})),
-    (frozenset({"scalable", "performant", "fast"}),
-     frozenset({"slow", "bottleneck", "unscalable", "performance issue"})),
-    (frozenset({"complete", "finished", "done", "ready"}),
-     frozenset({"incomplete", "unfinished", "missing", "todo", "pending"})),
-    (frozenset({"no issues", "no errors", "clean", "no bugs"}),
-     frozenset({"error", "bug", "issue", "problem", "failing"})),
+    (
+        frozenset({"secure", "safe", "no vulnerability"}),
+        frozenset({"insecure", "vulnerable", "risk", "weakness"}),
+    ),
+    (
+        frozenset({"scalable", "performant", "fast"}),
+        frozenset({"slow", "bottleneck", "unscalable", "performance issue"}),
+    ),
+    (
+        frozenset({"complete", "finished", "done", "ready"}),
+        frozenset({"incomplete", "unfinished", "missing", "todo", "pending"}),
+    ),
+    (
+        frozenset({"no issues", "no errors", "clean", "no bugs"}),
+        frozenset({"error", "bug", "issue", "problem", "failing"}),
+    ),
 ]
 
 
@@ -284,9 +293,7 @@ class ConflictResolver:
     # ── Private helpers ───────────────────────────────────────────────────────
 
     @staticmethod
-    def _detect_duplicate_work(
-        tasks: Sequence[Any], uuid_mod: Any
-    ) -> list[Conflict]:
+    def _detect_duplicate_work(tasks: Sequence[Any], uuid_mod: Any) -> list[Conflict]:
         """Detect tasks with identical or near-identical titles/descriptions."""
         conflicts: list[Conflict] = []
         seen: dict[str, Any] = {}  # normalised_title → first task
@@ -325,7 +332,7 @@ class ConflictResolver:
         task_list = [t for t in tasks if getattr(t, "output", "")]
 
         for i, task_a in enumerate(task_list):
-            for task_b in task_list[i + 1:]:
+            for task_b in task_list[i + 1 :]:
                 out_a = (getattr(task_a, "output", "") or "").lower()
                 out_b = (getattr(task_b, "output", "") or "").lower()
 
@@ -377,8 +384,7 @@ class ConflictResolver:
             if len(workers) > 1:
                 # Find the task IDs for these workers
                 task_ids = [
-                    t.id for t in tasks
-                    if getattr(t, "worker_id", t.id) in workers
+                    t.id for t in tasks if getattr(t, "worker_id", t.id) in workers
                 ]
                 conflicts.append(
                     Conflict(

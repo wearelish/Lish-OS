@@ -25,7 +25,6 @@ from pydantic import Field
 
 from app.schemas.base import BaseSchema
 
-
 # ── Enums ─────────────────────────────────────────────────────────────────────
 
 
@@ -100,8 +99,7 @@ class PlanTaskSchema(BaseSchema):
     dependencies: list[str] = Field(
         default_factory=list,
         description=(
-            "IDs of tasks that must reach COMPLETED status before this "
-            "task may start."
+            "IDs of tasks that must reach COMPLETED status before this task may start."
         ),
     )
 
@@ -120,9 +118,7 @@ class ExecutionPlanSchema(BaseSchema):
     goal: str = Field(description="The original user goal that triggered planning.")
     summary: str = Field(
         default="",
-        description=(
-            "Human-readable summary of the plan — what will be done and why."
-        ),
+        description=("Human-readable summary of the plan — what will be done and why."),
     )
     tasks: list[PlanTaskSchema] = Field(
         default_factory=list,

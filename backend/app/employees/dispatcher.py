@@ -37,9 +37,8 @@ Usage::
 
 from __future__ import annotations
 
-import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Any
 
@@ -65,9 +64,9 @@ class DispatchStatus(Enum):
     SKIPPED        The task was intentionally not dispatched (e.g. plan not valid).
     """
 
-    DISPATCHED = auto()   # Task validated and queued for execution
-    FAILED = auto()       # Dispatch failed — see DispatchError for details
-    SKIPPED = auto()      # Task deliberately skipped (e.g. plan-level failure)
+    DISPATCHED = auto()  # Task validated and queued for execution
+    FAILED = auto()  # Dispatch failed — see DispatchError for details
+    SKIPPED = auto()  # Task deliberately skipped (e.g. plan-level failure)
 
 
 # ── Value objects ─────────────────────────────────────────────────────────────
@@ -130,9 +129,7 @@ class DispatchResult:
     task_description: str
     dependencies: list[str] = field(default_factory=list)
     error: DispatchError | None = None
-    dispatched_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    dispatched_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     metadata: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -194,9 +191,7 @@ class DispatchSummary:
     plan_id: str
     plan_goal: str
     results: list[DispatchResult] = field(default_factory=list)
-    dispatched_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    dispatched_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     run_context: dict[str, Any] = field(default_factory=dict)
 
     # ── Derived properties ────────────────────────────────────────────────────
@@ -224,7 +219,9 @@ class DispatchSummary:
     @property
     def is_fully_dispatched(self) -> bool:
         """``True`` if every task was DISPATCHED successfully."""
-        return self.failed_count == 0 and self.skipped_count == 0 and self.total_tasks > 0
+        return (
+            self.failed_count == 0 and self.skipped_count == 0 and self.total_tasks > 0
+        )
 
     @property
     def errors(self) -> list[DispatchError]:
@@ -302,7 +299,7 @@ class TaskDispatcher:
                   dispatch calls will fail gracefully until it is set.
     """
 
-    def __init__(self, registry: "EmployeeRegistry | None" = None) -> None:
+    def __init__(self, registry: EmployeeRegistry | None = None) -> None:
         self._registry = registry
         self._dispatched_plans: int = 0
         self._dispatched_tasks: int = 0
@@ -310,7 +307,7 @@ class TaskDispatcher:
 
     # ── Dependency injection ──────────────────────────────────────────────────
 
-    def set_registry(self, registry: "EmployeeRegistry") -> None:
+    def set_registry(self, registry: EmployeeRegistry) -> None:
         """Inject or update the EmployeeRegistry.
 
         Args:

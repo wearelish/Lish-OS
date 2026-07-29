@@ -92,15 +92,15 @@ FastAPI Application
 ```python
 from app.kernel import kernel
 
-await kernel.initialize()                         # start all subsystems
-await kernel.shutdown()                           # stop all subsystems
+await kernel.initialize()  # start all subsystems
+await kernel.shutdown()  # stop all subsystems
 
 await kernel.register_runtime("ollama", runtime)  # add inference backend
-await kernel.register_tool(my_tool)               # add a callable tool
-await kernel.register_memory_provider("redis", p) # add memory backend
+await kernel.register_tool(my_tool)  # add a callable tool
+await kernel.register_memory_provider("redis", p)  # add memory backend
 kernel.register_employee("researcher", ResearcherEmployee)  # add employee type
 
-report = await kernel.health()                    # aggregate health dict
+report = await kernel.health()  # aggregate health dict
 ```
 
 ### Subsystems
@@ -114,7 +114,7 @@ class MyRuntime(BaseRuntime):
     runtime_name = "my_backend"
 
     async def initialize(self) -> None: ...
-    async def shutdown(self)  -> None: ...
+    async def shutdown(self) -> None: ...
     async def generate(self, request: GenerateRequest) -> GenerateResponse: ...
     async def chat(self, request: ChatRequest) -> ChatResponse: ...
     async def list_models(self) -> list[str]: ...
@@ -139,11 +139,11 @@ Maintains a `ToolRegistry` indexed by name, category, and tag. The execution pip
 
 ```python
 class WebSearchTool(BaseTool):
-    name        = "web_search"
+    name = "web_search"
     description = "Search the web for current information."
-    category    = "research"
-    tags        = ["search", "internet"]
-    parameters  = [ToolParameter("query", type="string", required=True)]
+    category = "research"
+    tags = ["search", "internet"]
+    parameters = [ToolParameter("query", type="string", required=True)]
 
     async def run(self, input: ToolInput) -> ToolResult:
         query = input.require("query")

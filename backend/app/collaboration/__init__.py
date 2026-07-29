@@ -15,12 +15,12 @@ this package::
     )
 """
 
-from app.collaboration.shared_workspace import SharedWorkspace
-from app.collaboration.dependency_resolver import DependencyResolver
-from app.collaboration.conflict_resolver import ConflictResolver
-from app.collaboration.task_coordinator import TaskCoordinator
-from app.collaboration.result_merger import ResultMerger
 from app.collaboration.collaboration_manager import CollaborationManager
+from app.collaboration.conflict_resolver import ConflictResolver
+from app.collaboration.dependency_resolver import DependencyResolver
+from app.collaboration.result_merger import ResultMerger
+from app.collaboration.shared_workspace import SharedWorkspace
+from app.collaboration.task_coordinator import TaskCoordinator
 
 __all__ = [
     "CollaborationManager",

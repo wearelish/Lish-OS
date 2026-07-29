@@ -18,14 +18,14 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, status
 
 from app.core.logging import get_logger
-from app.repository.analyzer import RepositoryAnalyzer, get_analyses_store
+from app.repository.analyzer import RepositoryAnalyzer
 from app.repository.summary_generator import ProjectSummaryGenerator
 from app.schemas.repository import (
     AnalysisListItemSchema,
     AnalysisStatus,
     AnalyzeRepositoryRequest,
-    RepositoryAnalysisSchema,
     ProjectSummarySchema,
+    RepositoryAnalysisSchema,
 )
 
 router = APIRouter(prefix="/repository", tags=["repository"])
@@ -37,6 +37,7 @@ _summary_gen = ProjectSummaryGenerator()
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 def _require(analysis_id: str) -> dict[str, Any]:
     record = _analyzer.get(analysis_id)
@@ -61,6 +62,7 @@ def _to_summary(record: dict[str, Any]) -> ProjectSummarySchema:
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
+
 @router.post(
     "/analyze",
     response_model=RepositoryAnalysisSchema,
@@ -68,7 +70,9 @@ def _to_summary(record: dict[str, Any]) -> ProjectSummarySchema:
     summary="Submit a repository for analysis",
     response_description="Analysis record in RUNNING state; poll GET /{id} for results.",
 )
-async def analyze_repository(body: AnalyzeRepositoryRequest) -> RepositoryAnalysisSchema:
+async def analyze_repository(
+    body: AnalyzeRepositoryRequest,
+) -> RepositoryAnalysisSchema:
     """Start a background repository intelligence analysis.
 
     The analysis runs asynchronously.  The response is returned immediately
@@ -78,6 +82,7 @@ async def analyze_repository(body: AnalyzeRepositoryRequest) -> RepositoryAnalys
     Returns 400 if the path does not exist or is not a directory.
     """
     import os
+
     if not os.path.isdir(body.path):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -108,10 +113,7 @@ async def analyze_repository(body: AnalyzeRepositoryRequest) -> RepositoryAnalys
 )
 async def list_analyses() -> list[AnalysisListItemSchema]:
     """Return all repository analyses in reverse-chronological order."""
-    return [
-        AnalysisListItemSchema.model_validate(r)
-        for r in _analyzer.list_all()
-    ]
+    return [AnalysisListItemSchema.model_validate(r) for r in _analyzer.list_all()]
 
 
 @router.get(

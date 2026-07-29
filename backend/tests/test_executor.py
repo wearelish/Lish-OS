@@ -35,13 +35,12 @@ Integration with Planner + Dispatcher
   - plan → dispatch → execute full pipeline succeeds
   - partial failure (one type missing) propagates correctly
 """
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
-from unittest.mock import AsyncMock, MagicMock, patch
-
-import pytest
+from datetime import datetime
+from unittest.mock import AsyncMock, MagicMock
 
 from app.employees.dispatcher import (
     DispatchResult,
@@ -49,18 +48,17 @@ from app.employees.dispatcher import (
     DispatchSummary,
 )
 from app.employees.executor import (
+    _ERR_EXECUTION_FAILED,
+    _ERR_MAX_RETRIES,
+    _ERR_NO_MANAGER,
+    _ERR_NOT_DISPATCHED,
+    _ERR_SPAWN_FAILED,
     ExecutionError,
     ExecutionResult,
     ExecutionStatus,
     ExecutionSummary,
     TaskExecutor,
-    _ERR_EXECUTION_FAILED,
-    _ERR_MAX_RETRIES,
-    _ERR_NOT_DISPATCHED,
-    _ERR_NO_MANAGER,
-    _ERR_SPAWN_FAILED,
 )
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
@@ -77,7 +75,9 @@ def _make_dispatch_result(
         task_id=str(uuid.uuid4()),
         status=status,
         employee_type=employee_type if status == DispatchStatus.DISPATCHED else None,
-        employee_class_name=f"{employee_type.capitalize()}Employee" if status == DispatchStatus.DISPATCHED else None,
+        employee_class_name=f"{employee_type.capitalize()}Employee"
+        if status == DispatchStatus.DISPATCHED
+        else None,
         task_title=title,
         task_description=description,
     )
@@ -93,8 +93,11 @@ def _make_dispatch_summary(
     return s
 
 
-def _make_task_result(success: bool = True, output: str = "Done!", error: str | None = None):
+def _make_task_result(
+    success: bool = True, output: str = "Done!", error: str | None = None
+):
     from app.employees.base_employee import TaskResult
+
     return TaskResult(
         task_id=str(uuid.uuid4()),
         output=output,
@@ -146,7 +149,9 @@ def test_execution_status_values() -> None:
 
 
 def test_execution_error_to_dict() -> None:
-    e = ExecutionError(code="CODE", message="msg", task_id="t-1", attempt=2, metadata={"x": 1})
+    e = ExecutionError(
+        code="CODE", message="msg", task_id="t-1", attempt=2, metadata={"x": 1}
+    )
     d = e.to_dict()
     assert d["code"] == "CODE"
     assert d["message"] == "msg"
@@ -202,9 +207,20 @@ def test_execution_result_to_dict_shape() -> None:
     r = _make_execution_result(ExecutionStatus.SUCCESS)
     d = r.to_dict()
     for key in (
-        "task_id", "dispatch_task_id", "status", "output", "employee_type",
-        "employee_id", "task_title", "task_description", "duration_ms",
-        "retries", "error", "started_at", "completed_at", "metadata",
+        "task_id",
+        "dispatch_task_id",
+        "status",
+        "output",
+        "employee_type",
+        "employee_id",
+        "task_title",
+        "task_description",
+        "duration_ms",
+        "retries",
+        "error",
+        "started_at",
+        "completed_at",
+        "metadata",
     ):
         assert key in d, f"Missing key: {key}"
     assert d["status"] == "SUCCESS"
@@ -230,11 +246,13 @@ def _make_exec_summary(results: list[ExecutionResult]) -> ExecutionSummary:
 
 
 def test_exec_summary_counts() -> None:
-    s = _make_exec_summary([
-        _make_execution_result(ExecutionStatus.SUCCESS),
-        _make_execution_result(ExecutionStatus.FAILED),
-        _make_execution_result(ExecutionStatus.SKIPPED),
-    ])
+    s = _make_exec_summary(
+        [
+            _make_execution_result(ExecutionStatus.SUCCESS),
+            _make_execution_result(ExecutionStatus.FAILED),
+            _make_execution_result(ExecutionStatus.SKIPPED),
+        ]
+    )
     assert s.total_tasks == 3
     assert s.successful_count == 1
     assert s.failed_count == 1
@@ -242,18 +260,22 @@ def test_exec_summary_counts() -> None:
 
 
 def test_exec_summary_is_fully_successful_true() -> None:
-    s = _make_exec_summary([
-        _make_execution_result(ExecutionStatus.SUCCESS),
-        _make_execution_result(ExecutionStatus.SUCCESS),
-    ])
+    s = _make_exec_summary(
+        [
+            _make_execution_result(ExecutionStatus.SUCCESS),
+            _make_execution_result(ExecutionStatus.SUCCESS),
+        ]
+    )
     assert s.is_fully_successful is True
 
 
 def test_exec_summary_is_fully_successful_false_on_failure() -> None:
-    s = _make_exec_summary([
-        _make_execution_result(ExecutionStatus.SUCCESS),
-        _make_execution_result(ExecutionStatus.FAILED),
-    ])
+    s = _make_exec_summary(
+        [
+            _make_execution_result(ExecutionStatus.SUCCESS),
+            _make_execution_result(ExecutionStatus.FAILED),
+        ]
+    )
     assert s.is_fully_successful is False
 
 
@@ -310,9 +332,18 @@ def test_exec_summary_to_dict_shape() -> None:
     s = _make_exec_summary([_make_execution_result(ExecutionStatus.SUCCESS)])
     d = s.to_dict()
     for key in (
-        "plan_id", "plan_goal", "total_tasks", "successful_count",
-        "failed_count", "skipped_count", "is_fully_successful",
-        "total_duration_ms", "errors", "results", "started_at", "completed_at",
+        "plan_id",
+        "plan_goal",
+        "total_tasks",
+        "successful_count",
+        "failed_count",
+        "skipped_count",
+        "is_fully_successful",
+        "total_duration_ms",
+        "errors",
+        "results",
+        "started_at",
+        "completed_at",
     ):
         assert key in d, f"Missing key: {key}"
 
@@ -323,7 +354,9 @@ def test_exec_summary_to_dict_shape() -> None:
 
 
 async def test_execute_one_success() -> None:
-    mgr = _make_manager(run_result=_make_task_result(success=True, output="Great work!"))
+    mgr = _make_manager(
+        run_result=_make_task_result(success=True, output="Great work!")
+    )
     executor = TaskExecutor(employee_manager=mgr, max_retries=0, retry_delay=0.0)
     dr = _make_dispatch_result()
     result = await executor.execute_one(dr)
@@ -345,7 +378,9 @@ async def test_execute_one_employee_reports_failure() -> None:
 
 
 async def test_execute_one_skipped_when_not_dispatched() -> None:
-    executor = TaskExecutor(employee_manager=MagicMock(), max_retries=0, retry_delay=0.0)
+    executor = TaskExecutor(
+        employee_manager=MagicMock(), max_retries=0, retry_delay=0.0
+    )
     dr = _make_dispatch_result(status=DispatchStatus.FAILED)
     result = await executor.execute_one(dr)
     assert result.status == ExecutionStatus.SKIPPED
@@ -353,7 +388,9 @@ async def test_execute_one_skipped_when_not_dispatched() -> None:
 
 
 async def test_execute_one_skipped_for_skipped_dispatch() -> None:
-    executor = TaskExecutor(employee_manager=MagicMock(), max_retries=0, retry_delay=0.0)
+    executor = TaskExecutor(
+        employee_manager=MagicMock(), max_retries=0, retry_delay=0.0
+    )
     dr = _make_dispatch_result(status=DispatchStatus.SKIPPED)
     result = await executor.execute_one(dr)
     assert result.status == ExecutionStatus.SKIPPED
@@ -532,7 +569,9 @@ async def test_execute_completed_at_set() -> None:
 
 
 async def test_execute_empty_summary() -> None:
-    executor = TaskExecutor(employee_manager=MagicMock(), max_retries=0, retry_delay=0.0)
+    executor = TaskExecutor(
+        employee_manager=MagicMock(), max_retries=0, retry_delay=0.0
+    )
     summary = _make_dispatch_summary([])
     result = await executor.execute(summary)
     assert result.total_tasks == 0
@@ -576,8 +615,12 @@ async def test_counters_accumulate_across_calls() -> None:
 
 
 async def test_skipped_dispatch_does_not_increment_executed() -> None:
-    executor = TaskExecutor(employee_manager=MagicMock(), max_retries=0, retry_delay=0.0)
-    summary = _make_dispatch_summary([_make_dispatch_result(status=DispatchStatus.SKIPPED)])
+    executor = TaskExecutor(
+        employee_manager=MagicMock(), max_retries=0, retry_delay=0.0
+    )
+    summary = _make_dispatch_summary(
+        [_make_dispatch_result(status=DispatchStatus.SKIPPED)]
+    )
     await executor.execute(summary)
     assert executor._executed_tasks == 0
 
@@ -596,8 +639,13 @@ async def test_health_status() -> None:
 async def test_health_keys_present() -> None:
     executor = TaskExecutor()
     h = await executor.health()
-    for key in ("executed_tasks", "successful_tasks", "failed_tasks",
-                "running_tasks", "average_execution_time_ms"):
+    for key in (
+        "executed_tasks",
+        "successful_tasks",
+        "failed_tasks",
+        "running_tasks",
+        "average_execution_time_ms",
+    ):
         assert key in h, f"Missing health key: {key}"
 
 
@@ -658,24 +706,28 @@ async def test_set_employee_manager_enables_execution() -> None:
 
 async def test_full_pipeline_research_plan() -> None:
     """plan → dispatch → execute for a research goal (2 tasks)."""
+    # Build a minimal registry with stub types
+    from app.employees.base_employee import BaseEmployee, TaskContext, TaskResult
     from app.employees.dispatcher import TaskDispatcher
     from app.employees.employee_registry import EmployeeRegistry
     from app.employees.planner import TaskPlanner
-
-    # Build a minimal registry with stub types
-    from app.employees.base_employee import BaseEmployee, TaskContext, TaskResult
 
     reg = EmployeeRegistry()
     for type_name in ("researcher", "ceo"):
         cls = type(
             f"{type_name.capitalize()}Stub",
             (BaseEmployee,),
-            {"employee_type": type_name, "description": f"{type_name} stub",
-             "capabilities": []},
+            {
+                "employee_type": type_name,
+                "description": f"{type_name} stub",
+                "capabilities": [],
+            },
         )
 
         async def _exec(self: object, ctx: TaskContext) -> TaskResult:
-            return TaskResult(task_id=ctx.task_id, output=f"{type_name} done", success=True)
+            return TaskResult(
+                task_id=ctx.task_id, output=f"{type_name} done", success=True
+            )
 
         cls._execute = _exec  # type: ignore[attr-defined]
         reg.register_type(type_name, cls)
@@ -689,7 +741,9 @@ async def test_full_pipeline_research_plan() -> None:
     dispatch_summary = dispatcher.dispatch(plan)
     assert dispatch_summary.is_fully_dispatched
 
-    mgr = _make_manager(run_result=_make_task_result(success=True, output="research done"))
+    mgr = _make_manager(
+        run_result=_make_task_result(success=True, output="research done")
+    )
     executor = TaskExecutor(employee_manager=mgr, max_retries=0, retry_delay=0.0)
     exec_summary = await executor.execute(dispatch_summary)
 
@@ -704,16 +758,18 @@ async def test_pipeline_skipped_dispatch_produces_skipped_execution() -> None:
     from app.employees.employee_registry import EmployeeRegistry
     from app.employees.planner import TaskPlanner
 
-    reg = EmployeeRegistry()   # empty — all tasks will fail dispatch
+    reg = EmployeeRegistry()  # empty — all tasks will fail dispatch
 
-    planner = TaskPlanner(registered_types=None)   # no type check
-    dispatcher = TaskDispatcher(registry=reg)      # empty registry → all FAILED
+    planner = TaskPlanner(registered_types=None)  # no type check
+    dispatcher = TaskDispatcher(registry=reg)  # empty registry → all FAILED
 
     plan = planner.plan("Build a website")
     dispatch_summary = dispatcher.dispatch(plan)
     assert dispatch_summary.dispatched_count == 0
 
-    executor = TaskExecutor(employee_manager=MagicMock(), max_retries=0, retry_delay=0.0)
+    executor = TaskExecutor(
+        employee_manager=MagicMock(), max_retries=0, retry_delay=0.0
+    )
     exec_summary = await executor.execute(dispatch_summary)
 
     assert exec_summary.is_fully_successful is False

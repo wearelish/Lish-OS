@@ -45,10 +45,12 @@ class TaskRegistry:
         Returns:
             A decorator that registers and returns the task function.
         """
+
         def decorator(fn: TaskFn) -> TaskFn:
             self._tasks[name] = fn
             logger.debug("task registered", task=name)
             return fn
+
         return decorator
 
     async def run(self, name: str, payload: dict[str, Any] | None = None) -> None:

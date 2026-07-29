@@ -14,10 +14,9 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum, auto
 from typing import Any
-
 
 # ── Enums ─────────────────────────────────────────────────────────────────────
 
@@ -156,7 +155,7 @@ class WorkflowStep:
     def mark_running(self) -> None:
         """Transition step to RUNNING state and record start time."""
         self.status = StepStatus.RUNNING
-        self.started_at = datetime.now(timezone.utc)
+        self.started_at = datetime.now(UTC)
         self.attempts += 1
 
     def mark_completed(self, output: str, duration_ms: float) -> None:
@@ -164,25 +163,25 @@ class WorkflowStep:
         self.status = StepStatus.COMPLETED
         self.output = output
         self.duration_ms = duration_ms
-        self.completed_at = datetime.now(timezone.utc)
+        self.completed_at = datetime.now(UTC)
 
     def mark_failed(self, error: str, duration_ms: float) -> None:
         """Transition step to FAILED state."""
         self.status = StepStatus.FAILED
         self.error = error
         self.duration_ms = duration_ms
-        self.completed_at = datetime.now(timezone.utc)
+        self.completed_at = datetime.now(UTC)
 
     def mark_skipped(self, reason: str) -> None:
         """Transition step to SKIPPED state."""
         self.status = StepStatus.SKIPPED
         self.error = reason
-        self.completed_at = datetime.now(timezone.utc)
+        self.completed_at = datetime.now(UTC)
 
     def mark_cancelled(self) -> None:
         """Transition step to CANCELLED state."""
         self.status = StepStatus.CANCELLED
-        self.completed_at = datetime.now(timezone.utc)
+        self.completed_at = datetime.now(UTC)
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable representation."""
@@ -203,7 +202,9 @@ class WorkflowStep:
             "output": self.output,
             "error": self.error,
             "started_at": self.started_at.isoformat() if self.started_at else None,
-            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "completed_at": self.completed_at.isoformat()
+            if self.completed_at
+            else None,
             "duration_ms": self.duration_ms,
         }
 

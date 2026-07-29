@@ -8,7 +8,6 @@ from typing import Literal
 
 from app.schemas.base import BaseSchema
 
-
 ServiceStatus = Literal["healthy", "unhealthy", "degraded"]
 OverallStatus = Literal["healthy", "degraded", "unhealthy"]
 

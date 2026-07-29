@@ -35,7 +35,7 @@ import sqlite3
 import threading
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -46,17 +46,19 @@ logger = get_logger(__name__)
 
 # ── Memory types ──────────────────────────────────────────────────────────────
 
+
 class MemoryType(str, Enum):
     CONVERSATION = "conversation"
-    REPOSITORY   = "repository"
-    KNOWLEDGE    = "knowledge"
-    DECISION     = "decision"
-    TASK         = "task"
-    TOOL_USAGE   = "tool_usage"
-    ERROR        = "error"
+    REPOSITORY = "repository"
+    KNOWLEDGE = "knowledge"
+    DECISION = "decision"
+    TASK = "task"
+    TOOL_USAGE = "tool_usage"
+    ERROR = "error"
 
 
 # ── Record dataclass ──────────────────────────────────────────────────────────
+
 
 @dataclass
 class MemoryRecord:
@@ -76,37 +78,34 @@ class MemoryRecord:
         updated_at:      UTC ISO-8601 timestamp.
         metadata:        Arbitrary JSON-serialisable extra data.
     """
-    title:            str
-    summary:          str
-    content:          str
-    type:             MemoryType          = MemoryType.KNOWLEDGE
-    importance_score: float               = 0.5
-    tags:             list[str]           = field(default_factory=list)
-    source:           str                 = ""
-    repository_id:    str                 = ""
-    memory_id:        str                 = field(default_factory=lambda: str(uuid.uuid4()))
-    created_at:       str                 = field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat()
-    )
-    updated_at:       str                 = field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat()
-    )
-    metadata:         dict[str, Any]      = field(default_factory=dict)
+
+    title: str
+    summary: str
+    content: str
+    type: MemoryType = MemoryType.KNOWLEDGE
+    importance_score: float = 0.5
+    tags: list[str] = field(default_factory=list)
+    source: str = ""
+    repository_id: str = ""
+    memory_id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
+    updated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "memory_id":        self.memory_id,
-            "type":             self.type.value if isinstance(self.type, MemoryType) else self.type,
-            "title":            self.title,
-            "summary":          self.summary,
-            "content":          self.content,
+            "memory_id": self.memory_id,
+            "type": self.type.value if isinstance(self.type, MemoryType) else self.type,
+            "title": self.title,
+            "summary": self.summary,
+            "content": self.content,
             "importance_score": self.importance_score,
-            "tags":             self.tags,
-            "source":           self.source,
-            "repository_id":    self.repository_id,
-            "created_at":       self.created_at,
-            "updated_at":       self.updated_at,
-            "metadata":         self.metadata,
+            "tags": self.tags,
+            "source": self.source,
+            "repository_id": self.repository_id,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+            "metadata": self.metadata,
         }
 
 
@@ -173,6 +172,7 @@ END;
 
 # ── MemoryStore ───────────────────────────────────────────────────────────────
 
+
 class MemoryStore:
     """Thread-safe SQLite-backed persistent memory store.
 
@@ -183,7 +183,7 @@ class MemoryStore:
 
     def __init__(self, db_path: str | Path = ":memory:") -> None:
         self._db_path = str(db_path)
-        self._lock    = threading.Lock()
+        self._lock = threading.Lock()
         self._conn: sqlite3.Connection | None = None
         self._init_db()
 
@@ -195,7 +195,7 @@ class MemoryStore:
         self._conn = sqlite3.connect(
             self._db_path,
             check_same_thread=False,
-            isolation_level=None,   # autocommit; we manage transactions manually
+            isolation_level=None,  # autocommit; we manage transactions manually
         )
         self._conn.row_factory = sqlite3.Row
         self._execute_script(_DDL)
@@ -210,11 +210,13 @@ class MemoryStore:
 
     def save(self, record: MemoryRecord) -> MemoryRecord:
         """Insert or replace a memory record. Returns the saved record."""
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         record.updated_at = now
         tags_json = json.dumps(record.tags)
         meta_json = json.dumps(record.metadata)
-        type_val  = record.type.value if isinstance(record.type, MemoryType) else record.type
+        type_val = (
+            record.type.value if isinstance(record.type, MemoryType) else record.type
+        )
 
         with self._lock:
             assert self._conn
@@ -230,10 +232,20 @@ class MemoryStore:
                      updated_at=excluded.updated_at, tags=excluded.tags,
                      source=excluded.source, metadata=excluded.metadata
                 """,
-                (record.memory_id, type_val, record.repository_id,
-                 record.title, record.summary, record.content,
-                 record.importance_score, record.created_at, now,
-                 tags_json, record.source, meta_json),
+                (
+                    record.memory_id,
+                    type_val,
+                    record.repository_id,
+                    record.title,
+                    record.summary,
+                    record.content,
+                    record.importance_score,
+                    record.created_at,
+                    now,
+                    tags_json,
+                    record.source,
+                    meta_json,
+                ),
             )
             # Sync tags table
             self._conn.execute(
@@ -277,18 +289,24 @@ class MemoryStore:
     ) -> list[MemoryRecord]:
         """Return records with optional filtering."""
         allowed_orders = {
-            "created_at DESC", "created_at ASC",
-            "importance_score DESC", "importance_score ASC",
+            "created_at DESC",
+            "created_at ASC",
+            "importance_score DESC",
+            "importance_score ASC",
             "updated_at DESC",
         }
         if order_by not in allowed_orders:
             order_by = "created_at DESC"
 
         clauses: list[str] = []
-        params:  list[Any] = []
+        params: list[Any] = []
 
         if memory_type is not None:
-            v = memory_type.value if isinstance(memory_type, MemoryType) else memory_type
+            v = (
+                memory_type.value
+                if isinstance(memory_type, MemoryType)
+                else memory_type
+            )
             clauses.append("type=?")
             params.append(v)
         if repository_id is not None:
@@ -322,7 +340,11 @@ class MemoryStore:
     def count(self, *, memory_type: MemoryType | str | None = None) -> int:
         """Return total record count, optionally filtered by type."""
         if memory_type is not None:
-            v = memory_type.value if isinstance(memory_type, MemoryType) else memory_type
+            v = (
+                memory_type.value
+                if isinstance(memory_type, MemoryType)
+                else memory_type
+            )
             with self._lock:
                 assert self._conn
                 row = self._conn.execute(
@@ -331,14 +353,14 @@ class MemoryStore:
         else:
             with self._lock:
                 assert self._conn
-                row = self._conn.execute(
-                    "SELECT COUNT(*) FROM memories"
-                ).fetchone()
+                row = self._conn.execute("SELECT COUNT(*) FROM memories").fetchone()
         return row[0] if row else 0
 
     # ── Full-text search ──────────────────────────────────────────────────────
 
-    def fts_search(self, query: str, *, limit: int = 20) -> list[tuple[MemoryRecord, float]]:
+    def fts_search(
+        self, query: str, *, limit: int = 20
+    ) -> list[tuple[MemoryRecord, float]]:
         """FTS5 full-text search. Returns (record, bm25_score) pairs."""
         # Escape FTS5 query: wrap in double quotes for phrase safety
         safe_q = query.replace('"', '""')
@@ -382,9 +404,11 @@ class MemoryStore:
             ).fetchall()
         return [self._row_to_record(r) for r in rows]
 
-    def delete_obsolete(self, *, max_age_days: int = 90, min_importance: float = 0.3) -> int:
+    def delete_obsolete(
+        self, *, max_age_days: int = 90, min_importance: float = 0.3
+    ) -> int:
         """Delete old low-importance memories. Returns count deleted."""
-        cutoff = datetime.now(timezone.utc)
+        cutoff = datetime.now(UTC)
         cutoff_iso = cutoff.replace(
             year=cutoff.year, month=cutoff.month, day=cutoff.day
         ).isoformat()
@@ -426,16 +450,16 @@ class MemoryStore:
         except ValueError:
             type_ = MemoryType.KNOWLEDGE
         return MemoryRecord(
-            memory_id        = d["memory_id"],
-            type             = type_,
-            repository_id    = d.get("repository_id", ""),
-            title            = d.get("title", ""),
-            summary          = d.get("summary", ""),
-            content          = d.get("content", ""),
-            importance_score = float(d.get("importance_score", 0.5)),
-            created_at       = d.get("created_at", ""),
-            updated_at       = d.get("updated_at", ""),
-            tags             = tags,
-            source           = d.get("source", ""),
-            metadata         = metadata,
+            memory_id=d["memory_id"],
+            type=type_,
+            repository_id=d.get("repository_id", ""),
+            title=d.get("title", ""),
+            summary=d.get("summary", ""),
+            content=d.get("content", ""),
+            importance_score=float(d.get("importance_score", 0.5)),
+            created_at=d.get("created_at", ""),
+            updated_at=d.get("updated_at", ""),
+            tags=tags,
+            source=d.get("source", ""),
+            metadata=metadata,
         )

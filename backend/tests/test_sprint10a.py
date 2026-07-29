@@ -56,10 +56,12 @@ Backward compatibility regression
   - ToolManager list_tools/execute/execute_tool unaffected
   - existing tests: ToolPermission still works
 """
+
 from __future__ import annotations
 
 import pytest
 
+from app.tools.base_tool import BaseTool, ToolInput, ToolResult
 from app.tools.permissions import ToolPermission
 from app.tools.tool_capability import (
     EstimatedCost,
@@ -70,11 +72,9 @@ from app.tools.tool_capability import (
     cost_score,
     speed_score,
 )
-from app.tools.tool_ranking import RankedCandidate, ToolRanking
+from app.tools.tool_ranking import ToolRanking
 from app.tools.tool_registry import ToolRegistry
 from app.tools.tool_selector import ToolSelector
-from app.tools.base_tool import BaseTool, ToolInput, ToolResult
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
@@ -108,6 +108,7 @@ def _cap(
 
 class _SimpleTool(BaseTool):
     """Minimal tool for registry tests."""
+
     name = "simple"
     description = "A simple tool"
     category = "test"
@@ -119,6 +120,7 @@ class _SimpleTool(BaseTool):
 
 class _ExplicitCapTool(BaseTool):
     """Tool with an explicit capability attribute."""
+
     name = "explicit_cap"
     description = "Has explicit capability"
     category = "custom"
@@ -209,9 +211,17 @@ def test_capability_to_dict_shape() -> None:
     cap = _cap("shell", keywords=["shell"], capabilities=["exec"])
     d = cap.to_dict()
     for key in (
-        "name", "description", "capabilities", "supported_inputs",
-        "supported_outputs", "keywords", "priority", "estimated_cost",
-        "estimated_speed", "permission_requirements", "confidence_weight",
+        "name",
+        "description",
+        "capabilities",
+        "supported_inputs",
+        "supported_outputs",
+        "keywords",
+        "priority",
+        "estimated_cost",
+        "estimated_speed",
+        "permission_requirements",
+        "confidence_weight",
         "metadata",
     ):
         assert key in d, f"Missing key: {key}"
@@ -561,8 +571,14 @@ def test_ranked_candidate_to_dict_shape() -> None:
     result = ranking.score_one("shell task", cap)
     d = result.to_dict()
     for key in (
-        "tool_name", "score", "confidence", "matched_keywords",
-        "matched_capabilities", "reason", "score_breakdown", "capability",
+        "tool_name",
+        "score",
+        "confidence",
+        "matched_keywords",
+        "matched_capabilities",
+        "reason",
+        "score_breakdown",
+        "capability",
     ):
         assert key in d, f"Missing key: {key}"
 
@@ -573,8 +589,8 @@ def test_ranked_candidate_to_dict_shape() -> None:
 
 
 async def test_tool_manager_unaffected() -> None:
-    from app.tools.tool_manager import ToolManager
     from app.tools.shell_tool import ShellTool
+    from app.tools.tool_manager import ToolManager
 
     mgr = ToolManager()
     await mgr.initialize()

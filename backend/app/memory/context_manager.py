@@ -29,7 +29,7 @@ Usage::
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from app.core.logging import get_logger
@@ -39,7 +39,7 @@ logger = get_logger(__name__)
 
 # Default context window limits
 DEFAULT_MAX_MESSAGES = 40
-DEFAULT_MAX_TOKENS = 8_000   # conservative budget; override per-model
+DEFAULT_MAX_TOKENS = 8_000  # conservative budget; override per-model
 
 
 @dataclass
@@ -57,9 +57,7 @@ class ContextMessage:
     role: str
     content: str
     token_estimate: int = 0
-    created_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -97,9 +95,7 @@ class ContextManager:
         self._messages: list[ContextMessage] = []
 
         if system_prompt:
-            self._messages.append(
-                ContextMessage(role="system", content=system_prompt)
-            )
+            self._messages.append(ContextMessage(role="system", content=system_prompt))
 
         logger.debug(
             "context manager created",
@@ -156,9 +152,7 @@ class ContextManager:
         if role == "system":
             self.add_system_message(content, **metadata)
         else:
-            self._append(
-                ContextMessage(role=role, content=content, metadata=metadata)
-            )
+            self._append(ContextMessage(role=role, content=content, metadata=metadata))
 
     # ── Retrieval ─────────────────────────────────────────────────────────────
 
@@ -225,7 +219,7 @@ class ContextManager:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "ContextManager":
+    def from_dict(cls, data: dict[str, Any]) -> ContextManager:
         """Reconstruct a ContextManager from a persisted dictionary.
 
         Args:

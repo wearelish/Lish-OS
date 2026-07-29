@@ -44,14 +44,14 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Any
 
 from app.core.logging import get_logger
 
 if TYPE_CHECKING:
-    from app.employees.aggregator import AggregatedResult, ResultAggregator
+    from app.employees.aggregator import ResultAggregator
     from app.employees.dispatcher import TaskDispatcher
     from app.employees.employee_manager import EmployeeManager
     from app.employees.employee_registry import EmployeeRegistry
@@ -99,9 +99,7 @@ class Instruction:
     priority: int = 5
     metadata: dict[str, Any] = field(default_factory=dict)
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
-    created_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
 @dataclass
@@ -170,11 +168,11 @@ class Orchestrator:
 
     def __init__(
         self,
-        employee_registry: "EmployeeRegistry | None" = None,
-        employee_manager: "EmployeeManager | None" = None,
-        runtime_manager: "RuntimeManager | None" = None,
-        memory_manager: "MemoryManager | None" = None,
-        tool_manager: "ToolManager | None" = None,
+        employee_registry: EmployeeRegistry | None = None,
+        employee_manager: EmployeeManager | None = None,
+        runtime_manager: RuntimeManager | None = None,
+        memory_manager: MemoryManager | None = None,
+        tool_manager: ToolManager | None = None,
     ) -> None:
         self._employee_registry = employee_registry
         self._employee_manager = employee_manager
@@ -189,39 +187,39 @@ class Orchestrator:
 
     # ── Dependency injection ──────────────────────────────────────────────────
 
-    def set_employee_registry(self, registry: "EmployeeRegistry") -> None:
+    def set_employee_registry(self, registry: EmployeeRegistry) -> None:
         """Inject the employee registry (called by Kernel during init)."""
         self._employee_registry = registry
 
-    def set_employee_manager(self, manager: "EmployeeManager") -> None:
+    def set_employee_manager(self, manager: EmployeeManager) -> None:
         """Inject the employee manager (called by Kernel during init)."""
         self._employee_manager = manager
 
-    def set_runtime_manager(self, manager: "RuntimeManager") -> None:
+    def set_runtime_manager(self, manager: RuntimeManager) -> None:
         """Inject the runtime manager (called by Kernel during init)."""
         self._runtime_manager = manager
 
-    def set_memory_manager(self, manager: "MemoryManager") -> None:
+    def set_memory_manager(self, manager: MemoryManager) -> None:
         """Inject the memory manager (called by Kernel during init)."""
         self._memory_manager = manager
 
-    def set_tool_manager(self, manager: "ToolManager") -> None:
+    def set_tool_manager(self, manager: ToolManager) -> None:
         """Inject the tool manager (called by Kernel during init)."""
         self._tool_manager = manager
 
-    def set_task_planner(self, planner: "TaskPlanner") -> None:
+    def set_task_planner(self, planner: TaskPlanner) -> None:
         """Inject the task planner (called by Kernel during init)."""
         self._task_planner = planner
 
-    def set_task_dispatcher(self, dispatcher: "TaskDispatcher") -> None:
+    def set_task_dispatcher(self, dispatcher: TaskDispatcher) -> None:
         """Inject the task dispatcher (called by Kernel during init)."""
         self._task_dispatcher = dispatcher
 
-    def set_task_executor(self, executor: "TaskExecutor") -> None:
+    def set_task_executor(self, executor: TaskExecutor) -> None:
         """Inject the task executor (called by Kernel during init)."""
         self._task_executor = executor
 
-    def set_result_aggregator(self, aggregator: "ResultAggregator") -> None:
+    def set_result_aggregator(self, aggregator: ResultAggregator) -> None:
         """Inject the result aggregator (called by Kernel during init)."""
         self._result_aggregator = aggregator
 
@@ -426,7 +424,8 @@ class Orchestrator:
     def active_task_count(self) -> int:
         """Return the number of tasks currently tracked by the Orchestrator."""
         return sum(
-            1 for s in self._active_tasks.values()
+            1
+            for s in self._active_tasks.values()
             if s in (TaskStatus.PENDING, TaskStatus.PLANNING, TaskStatus.EXECUTING)
         )
 
@@ -493,9 +492,7 @@ class Orchestrator:
             error = None
         else:
             status = TaskStatus.FAILED
-            output = "\n\n".join(
-                r.output for r in exec_summary.results if r.output
-            )
+            output = "\n\n".join(r.output for r in exec_summary.results if r.output)
             error_msgs = [
                 f"[{r.task_title}] {r.error.message}"
                 for r in exec_summary.failed_results()

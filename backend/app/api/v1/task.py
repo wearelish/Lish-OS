@@ -24,32 +24,32 @@ import asyncio
 import json
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
 from pydantic import Field
 
-from app.core.logging import get_logger
-from app.schemas.base import BaseSchema
 from app.api.v1.task_events import (
+    AGGREGATION_FINISHED,
+    AGGREGATION_STARTED,
+    EMPLOYEE_ASSIGNED,
+    PLANNING_FINISHED,
+    PLANNING_STARTED,
+    TASK_COMPLETED,
+    # event type constants
+    TASK_CREATED,
+    TASK_FAILED,
+    TOOL_SELECTED,
+    WORKFLOW_BUILT,
     TaskEventBus,
     create_bus,
     get_bus,
     remove_bus,
-    # event type constants
-    TASK_CREATED,
-    PLANNING_STARTED,
-    PLANNING_FINISHED,
-    WORKFLOW_BUILT,
-    EMPLOYEE_ASSIGNED,
-    TOOL_SELECTED,
-    AGGREGATION_STARTED,
-    AGGREGATION_FINISHED,
-    TASK_COMPLETED,
-    TASK_FAILED,
 )
+from app.core.logging import get_logger
+from app.schemas.base import BaseSchema
 
 router = APIRouter(prefix="/task", tags=["task"])
 logger = get_logger(__name__)
@@ -59,6 +59,7 @@ _TASKS: dict[str, dict[str, Any]] = {}
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
+
 
 class CreateTaskRequest(BaseSchema):
     goal: str = Field(min_length=1, description="Natural-language goal.")
@@ -112,9 +113,11 @@ class TaskResultResponse(BaseSchema):
 
 # ── Kernel accessor ───────────────────────────────────────────────────────────
 
+
 def _kernel():
     """Return the kernel singleton.  Importable name so tests can patch it."""
     from app.kernel import kernel as _k
+
     return _k
 
 
@@ -137,7 +140,13 @@ def _get_kernel_components() -> tuple[Any, Any, Any, Any, Any]:
         )
     # Access internal components through the orchestrator
     missing = []
-    for attr in ("_task_planner", "_task_dispatcher", "_task_executor", "_result_aggregator", "_tool_manager"):
+    for attr in (
+        "_task_planner",
+        "_task_dispatcher",
+        "_task_executor",
+        "_result_aggregator",
+        "_tool_manager",
+    ):
         if getattr(orch, attr, None) is None:
             missing.append(attr)
     if missing:
@@ -155,6 +164,7 @@ def _get_kernel_components() -> tuple[Any, Any, Any, Any, Any]:
 
 
 # ── Real pipeline runner ──────────────────────────────────────────────────────
+
 
 async def _run_pipeline(
     task_id: str,
@@ -178,9 +188,9 @@ async def _run_pipeline(
 
     # ── Stage 1: Planning ─────────────────────────────────────────────────────
     task["status"] = "PLANNING"
-    task["started_at"] = datetime.now(timezone.utc).isoformat()
+    task["started_at"] = datetime.now(UTC).isoformat()
 
-    bus.emit(PLANNING_STARTED, f"Decomposing goal into tasks…", {"goal": goal[:120]})
+    bus.emit(PLANNING_STARTED, "Decomposing goal into tasks…", {"goal": goal[:120]})
 
     try:
         kernel = _kernel()
@@ -188,11 +198,11 @@ async def _run_pipeline(
             raise RuntimeError("Kernel / Orchestrator not available.")
 
         orch = kernel.orchestrator
-        planner    = orch._task_planner
+        planner = orch._task_planner
         dispatcher = orch._task_dispatcher
-        executor   = orch._task_executor
+        executor = orch._task_executor
         aggregator = orch._result_aggregator
-        tool_mgr   = orch._tool_manager
+        tool_mgr = orch._tool_manager
 
         # Run planning — prefer async_plan (AI + fallback) when available
         if hasattr(planner, "async_plan"):
@@ -211,27 +221,27 @@ async def _run_pipeline(
     # Emit plan details — drives WorkflowTimeline
     plan_steps_meta = [
         {
-            "task_id":       t.id,
-            "title":         t.title,
-            "description":   t.description[:200],
+            "task_id": t.id,
+            "title": t.title,
+            "description": t.description[:200],
             "employee_type": t.assigned_employee,
-            "status":        "pending",
+            "status": "pending",
         }
         for t in workforce_plan.tasks
     ]
-    task["plan_id"]       = workforce_plan.id
+    task["plan_id"] = workforce_plan.id
     task["plan_category"] = workforce_plan.category
-    task["plan_steps"]    = plan_steps_meta
-    task["step_count"]    = workforce_plan.total_tasks
+    task["plan_steps"] = plan_steps_meta
+    task["step_count"] = workforce_plan.total_tasks
 
     bus.emit(
         PLANNING_FINISHED,
         f"Plan ready · {workforce_plan.total_tasks} tasks · category: {workforce_plan.category}",
         {
-            "plan_id":       workforce_plan.id,
+            "plan_id": workforce_plan.id,
             "plan_category": workforce_plan.category,
-            "total_tasks":   workforce_plan.total_tasks,
-            "plan_steps":    plan_steps_meta,
+            "total_tasks": workforce_plan.total_tasks,
+            "plan_steps": plan_steps_meta,
         },
     )
 
@@ -258,9 +268,9 @@ async def _run_pipeline(
         dispatch_summary = dispatcher.dispatch(
             workforce_plan,
             run_context={
-                "session_id":   None,
+                "session_id": None,
                 "tools_allowed": tools_allowed,
-                "metadata":     {"task_id": task_id, "priority": priority},
+                "metadata": {"task_id": task_id, "priority": priority},
             },
         )
     except Exception as exc:
@@ -296,19 +306,23 @@ async def _run_pipeline(
 
     # Emit per-task execution results
     for er in exec_summary.results:
-        step_status = "success" if er.is_successful else ("failed" if er.is_failed else "skipped")
-        _update_plan_step(task_id, er.dispatch_task_id, step_status, er.duration_ms, er.output)
+        step_status = (
+            "success" if er.is_successful else ("failed" if er.is_failed else "skipped")
+        )
+        _update_plan_step(
+            task_id, er.dispatch_task_id, step_status, er.duration_ms, er.output
+        )
 
         if er.is_successful:
             bus.emit(
                 "tool_finished",
                 f"{er.employee_type or 'employee'} · {er.task_title} · OK ({er.duration_ms:.0f}ms)",
                 {
-                    "task_id":       er.dispatch_task_id,
+                    "task_id": er.dispatch_task_id,
                     "employee_type": er.employee_type,
-                    "title":         er.task_title,
-                    "status":        "success",
-                    "duration_ms":   er.duration_ms,
+                    "title": er.task_title,
+                    "status": "success",
+                    "duration_ms": er.duration_ms,
                     "output_preview": er.output[:200] if er.output else "",
                 },
             )
@@ -318,17 +332,19 @@ async def _run_pipeline(
                 TASK_FAILED,
                 f"{er.employee_type or 'employee'} · {er.task_title} · FAILED: {error_msg}",
                 {
-                    "task_id":       er.dispatch_task_id,
+                    "task_id": er.dispatch_task_id,
                     "employee_type": er.employee_type,
-                    "title":         er.task_title,
-                    "status":        "failed",
-                    "error":         error_msg,
+                    "title": er.task_title,
+                    "status": "failed",
+                    "error": error_msg,
                 },
             )
 
     # ── Stage 4: Aggregate ────────────────────────────────────────────────────
     task["status"] = "AGGREGATING"
-    bus.emit(AGGREGATION_STARTED, f"Aggregating {exec_summary.total_tasks} task results…")
+    bus.emit(
+        AGGREGATION_STARTED, f"Aggregating {exec_summary.total_tasks} task results…"
+    )
 
     try:
         agg_result = aggregator.aggregate(
@@ -351,37 +367,40 @@ async def _run_pipeline(
         AGGREGATION_FINISHED,
         f"Aggregation complete · {agg_result.successful_count}/{agg_result.total_tasks} tasks succeeded",
         {
-            "total_tasks":      agg_result.total_tasks,
+            "total_tasks": agg_result.total_tasks,
             "successful_count": agg_result.successful_count,
-            "failed_count":     agg_result.failed_count,
-            "duration_ms":      round(elapsed, 1),
+            "failed_count": agg_result.failed_count,
+            "duration_ms": round(elapsed, 1),
         },
     )
 
     # Store final result
-    task["status"]       = final_status
-    task["completed_at"] = datetime.now(timezone.utc).isoformat()
-    task["duration_ms"]  = elapsed
+    task["status"] = final_status
+    task["completed_at"] = datetime.now(UTC).isoformat()
+    task["duration_ms"] = elapsed
     task["result"] = {
-        "task_id":    task_id,
-        "status":     final_status,
-        "output":     agg_result.narrative,
-        "error":      agg_result.error_summary,
+        "task_id": task_id,
+        "status": final_status,
+        "output": agg_result.narrative,
+        "error": agg_result.error_summary,
         "duration_ms": elapsed,
         "metadata": {
-            "plan_id":          workforce_plan.id,
-            "plan_category":    workforce_plan.category,
-            "total_tasks":      agg_result.total_tasks,
+            "plan_id": workforce_plan.id,
+            "plan_category": workforce_plan.category,
+            "total_tasks": agg_result.total_tasks,
             "successful_tasks": agg_result.successful_count,
-            "failed_tasks":     agg_result.failed_count,
-            "skipped_tasks":    agg_result.skipped_count,
-            "task_outputs":     [t.to_dict() for t in agg_result.task_outputs],
+            "failed_tasks": agg_result.failed_count,
+            "skipped_tasks": agg_result.skipped_count,
+            "task_outputs": [t.to_dict() for t in agg_result.task_outputs],
             **agg_result.metadata,
         },
     }
 
     if final_status == "COMPLETED":
-        bus.emit(TASK_COMPLETED, f"Done in {elapsed / 1000:.1f}s · {agg_result.successful_count} tasks completed")
+        bus.emit(
+            TASK_COMPLETED,
+            f"Done in {elapsed / 1000:.1f}s · {agg_result.successful_count} tasks completed",
+        )
     else:
         bus.emit(TASK_FAILED, agg_result.error_summary or "One or more tasks failed.")
 
@@ -397,17 +416,20 @@ async def _run_pipeline(
 
 # ── Helper mutations ──────────────────────────────────────────────────────────
 
-def _fail_task(task_id: str, task: dict[str, Any], error: str, elapsed_ms: float) -> None:
-    task["status"]       = "FAILED"
-    task["completed_at"] = datetime.now(timezone.utc).isoformat()
-    task["duration_ms"]  = elapsed_ms
+
+def _fail_task(
+    task_id: str, task: dict[str, Any], error: str, elapsed_ms: float
+) -> None:
+    task["status"] = "FAILED"
+    task["completed_at"] = datetime.now(UTC).isoformat()
+    task["duration_ms"] = elapsed_ms
     task["result"] = {
-        "task_id":    task_id,
-        "status":     "FAILED",
-        "output":     "",
-        "error":      error,
+        "task_id": task_id,
+        "status": "FAILED",
+        "output": "",
+        "error": error,
         "duration_ms": elapsed_ms,
-        "metadata":   {},
+        "metadata": {},
     }
 
 
@@ -425,7 +447,7 @@ def _update_plan_step(
 ) -> None:
     for step in _TASKS.get(task_id, {}).get("plan_steps", []):
         if step.get("task_id") == dispatch_task_id:
-            step["status"]   = new_status
+            step["status"] = new_status
             step["duration_ms"] = duration_ms
             step["output_preview"] = output[:200] if output else ""
             break
@@ -433,29 +455,32 @@ def _update_plan_step(
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
+
 @router.post("", response_model=TaskStatusResponse, status_code=202)
 async def create_task(body: CreateTaskRequest) -> TaskStatusResponse:
     """Create and start a task. Returns immediately; poll /{id} for updates."""
     task_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     _TASKS[task_id] = {
-        "task_id":      task_id,
-        "status":       "PENDING",
-        "goal":         body.goal,
-        "created_at":   now,
-        "started_at":   None,
+        "task_id": task_id,
+        "status": "PENDING",
+        "goal": body.goal,
+        "created_at": now,
+        "started_at": None,
         "completed_at": None,
-        "duration_ms":  0.0,
-        "step_count":   0,
-        "plan_id":      None,
+        "duration_ms": 0.0,
+        "step_count": 0,
+        "plan_id": None,
         "plan_category": None,
-        "plan_steps":   [],
-        "logs":         [],      # kept for legacy compat — SSE uses bus
-        "result":       None,
+        "plan_steps": [],
+        "logs": [],  # kept for legacy compat — SSE uses bus
+        "result": None,
     }
 
     bus = create_bus(task_id)
-    bus.emit(TASK_CREATED, body.goal[:120], {"goal": body.goal, "priority": body.priority})
+    bus.emit(
+        TASK_CREATED, body.goal[:120], {"goal": body.goal, "priority": body.priority}
+    )
 
     asyncio.create_task(_run_pipeline(task_id, body.goal, body.priority, bus))
     return _status_response(task_id)
@@ -475,30 +500,32 @@ async def get_workflow(task_id: str) -> WorkflowResponse:
 
     steps: list[WorkflowStepResponse] = []
     for i, s in enumerate(task.get("plan_steps", [])):
-        steps.append(WorkflowStepResponse(
-            step_index     = i,
-            task_id        = s.get("task_id", ""),
-            title          = s.get("title", ""),
-            description    = s.get("description", ""),
-            employee_type  = s.get("employee_type", ""),
-            status         = s.get("status", "pending"),
-            duration_ms    = s.get("duration_ms", 0.0),
-            output_preview = s.get("output_preview", ""),
-            error          = s.get("error"),
-        ))
+        steps.append(
+            WorkflowStepResponse(
+                step_index=i,
+                task_id=s.get("task_id", ""),
+                title=s.get("title", ""),
+                description=s.get("description", ""),
+                employee_type=s.get("employee_type", ""),
+                status=s.get("status", "pending"),
+                duration_ms=s.get("duration_ms", 0.0),
+                output_preview=s.get("output_preview", ""),
+                error=s.get("error"),
+            )
+        )
 
     completed = sum(1 for s in steps if s.status == "success")
-    failed    = sum(1 for s in steps if s.status == "failed")
+    failed = sum(1 for s in steps if s.status == "failed")
 
     return WorkflowResponse(
-        task_id          = task_id,
-        goal             = task["goal"],
-        plan_id          = task.get("plan_id"),
-        plan_category    = task.get("plan_category"),
-        total_steps      = len(steps),
-        completed_steps  = completed,
-        failed_steps     = failed,
-        steps            = steps,
+        task_id=task_id,
+        goal=task["goal"],
+        plan_id=task.get("plan_id"),
+        plan_category=task.get("plan_category"),
+        total_steps=len(steps),
+        completed_steps=completed,
+        failed_steps=failed,
+        steps=steps,
     )
 
 
@@ -524,19 +551,25 @@ async def stream_logs(task_id: str) -> StreamingResponse:
         if bus is None:
             task = _TASKS[task_id]
             # Re-synthesise a minimal closed-session event
-            yield _sse({"ts": datetime.now(timezone.utc).isoformat(),
-                         "type": "task_completed" if task["status"] == "COMPLETED" else "task_failed",
-                         "event": task["status"],
-                         "detail": f"Task {task['status'].lower()}",
-                         "stage": "done" if task["status"] == "COMPLETED" else "error",
-                         "metadata": {}})
+            yield _sse(
+                {
+                    "ts": datetime.now(UTC).isoformat(),
+                    "type": "task_completed"
+                    if task["status"] == "COMPLETED"
+                    else "task_failed",
+                    "event": task["status"],
+                    "detail": f"Task {task['status'].lower()}",
+                    "stage": "done" if task["status"] == "COMPLETED" else "error",
+                    "metadata": {},
+                }
+            )
             yield _sse({"event": "__done__"})
             return
 
         while True:
             try:
                 entry = await asyncio.wait_for(bus.get(), timeout=30.0)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 # Send a heartbeat comment so nginx/proxy doesn't close the conn
                 yield ": heartbeat\n\n"
                 continue
@@ -552,14 +585,15 @@ async def stream_logs(task_id: str) -> StreamingResponse:
         event_gen(),
         media_type="text/event-stream",
         headers={
-            "Cache-Control":    "no-cache",
+            "Cache-Control": "no-cache",
             "X-Accel-Buffering": "no",
-            "Connection":       "keep-alive",
+            "Connection": "keep-alive",
         },
     )
 
 
 # ── Private helpers ───────────────────────────────────────────────────────────
+
 
 def _sse(data: dict[str, Any]) -> str:
     return f"data: {json.dumps(data)}\n\n"
@@ -573,14 +607,14 @@ def _require(task_id: str) -> None:
 def _status_response(task_id: str) -> TaskStatusResponse:
     t = _TASKS[task_id]
     return TaskStatusResponse(
-        task_id      = t["task_id"],
-        status       = t["status"],
-        goal         = t["goal"],
-        created_at   = t["created_at"],
-        started_at   = t["started_at"],
-        completed_at = t["completed_at"],
-        duration_ms  = t["duration_ms"],
-        step_count   = t["step_count"],
-        log_count    = len(t.get("plan_steps", [])),
-        plan_category = t.get("plan_category"),
+        task_id=t["task_id"],
+        status=t["status"],
+        goal=t["goal"],
+        created_at=t["created_at"],
+        started_at=t["started_at"],
+        completed_at=t["completed_at"],
+        duration_ms=t["duration_ms"],
+        step_count=t["step_count"],
+        log_count=len(t.get("plan_steps", [])),
+        plan_category=t.get("plan_category"),
     )

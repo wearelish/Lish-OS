@@ -51,9 +51,9 @@ from typing import TYPE_CHECKING, Any
 
 from app.core.logging import get_logger
 from app.employees.base_employee import (
+    _EMPLOYEE_REGISTRY_DISCOVERY,
     BaseEmployee,
     EmployeeConfig,
-    _EMPLOYEE_REGISTRY_DISCOVERY,
 )
 
 if TYPE_CHECKING:
@@ -94,7 +94,9 @@ class EmployeeRegistry:
             TypeError:  If ``employee_cls`` is not a subclass of BaseEmployee.
             ValueError: If ``name`` is taken and ``overwrite=False``.
         """
-        if not (isinstance(employee_cls, type) and issubclass(employee_cls, BaseEmployee)):
+        if not (
+            isinstance(employee_cls, type) and issubclass(employee_cls, BaseEmployee)
+        ):
             raise TypeError(
                 f"'{employee_cls}' is not a BaseEmployee subclass. "
                 "Only BaseEmployee subclasses can be registered."
@@ -214,10 +216,10 @@ class EmployeeRegistry:
         type_name: str,
         config: EmployeeConfig | None = None,
         *,
-        runtime: "RuntimeManager | None" = None,
-        memory: "MemoryManager | None" = None,
-        tools: "ToolManager | None" = None,
-        prompts: "PromptManager | None" = None,
+        runtime: RuntimeManager | None = None,
+        memory: MemoryManager | None = None,
+        tools: ToolManager | None = None,
+        prompts: PromptManager | None = None,
     ) -> BaseEmployee:
         """Instantiate an employee of the given type (does NOT initialize or start).
 
@@ -260,10 +262,10 @@ class EmployeeRegistry:
         type_name: str,
         config: EmployeeConfig | None = None,
         *,
-        runtime: "RuntimeManager | None" = None,
-        memory: "MemoryManager | None" = None,
-        tools: "ToolManager | None" = None,
-        prompts: "PromptManager | None" = None,
+        runtime: RuntimeManager | None = None,
+        memory: MemoryManager | None = None,
+        tools: ToolManager | None = None,
+        prompts: PromptManager | None = None,
     ) -> BaseEmployee:
         """Create, initialize, start, and register an employee instance.
 
@@ -325,9 +327,7 @@ class EmployeeRegistry:
             KeyError: If the ID is not tracked.
         """
         if instance_id not in self._instances:
-            raise KeyError(
-                f"Employee instance '{instance_id}' is not registered."
-            )
+            raise KeyError(f"Employee instance '{instance_id}' is not registered.")
         return self._instances[instance_id]
 
     def get_instance_or_none(self, instance_id: str) -> BaseEmployee | None:
@@ -397,10 +397,7 @@ class EmployeeRegistry:
         """
         cls = self.get_type(name)
         raw_caps = getattr(cls, "capabilities", [])
-        capabilities = [
-            c.to_dict() if hasattr(c, "to_dict") else c
-            for c in raw_caps
-        ]
+        capabilities = [c.to_dict() if hasattr(c, "to_dict") else c for c in raw_caps]
         return {
             "name": name,
             "class": cls.__name__,

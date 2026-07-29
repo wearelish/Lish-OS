@@ -22,12 +22,15 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Sequence
+from datetime import UTC, datetime
+from typing import Any
 
-from app.collaboration.task_coordinator import CollaborationTask, CollaborationTaskStatus
-
+from app.collaboration.task_coordinator import (
+    CollaborationTask,
+    CollaborationTaskStatus,
+)
 
 # ── Value objects ─────────────────────────────────────────────────────────────
 
@@ -101,7 +104,7 @@ class MergedResult:
     total_duration_ms: float
     wall_duration_ms: float
     error_summary: str | None
-    merged_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    merged_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -209,7 +212,9 @@ class ResultMerger:
             goal=goal,
             narrative=narrative,
             sections=sections,
-            is_successful=len(failed) == 0 and len(skipped) == 0 and len(successful) > 0,
+            is_successful=len(failed) == 0
+            and len(skipped) == 0
+            and len(successful) > 0,
             total_tasks=len(tasks),
             successful_count=len(successful),
             failed_count=len(failed),
@@ -226,18 +231,16 @@ class ResultMerger:
     @staticmethod
     def _split_sentences(text: str) -> list[str]:
         """Split text into sentences for deduplication."""
-        sentences = re.split(r'(?<=[.!?])\s+', text.strip())
+        sentences = re.split(r"(?<=[.!?])\s+", text.strip())
         return [s.strip() for s in sentences if s.strip()]
 
     @staticmethod
     def _sentence_hash(sentence: str) -> str:
         """Produce a normalised hash for a sentence."""
-        normalised = re.sub(r'\s+', ' ', sentence.lower().strip())
+        normalised = re.sub(r"\s+", " ", sentence.lower().strip())
         return hashlib.md5(normalised.encode()).hexdigest()
 
-    def _deduplicate(
-        self, text: str, seen_hashes: set[str]
-    ) -> tuple[str, int]:
+    def _deduplicate(self, text: str, seen_hashes: set[str]) -> tuple[str, int]:
         """Remove sentences already seen in prior sections.
 
         Args:
@@ -277,8 +280,7 @@ class ResultMerger:
 
         # Successful contributions in task order
         success_sections = [
-            s for s in sections
-            if s.status == "SUCCESS" and s.content.strip()
+            s for s in sections if s.status == "SUCCESS" and s.content.strip()
         ]
         for section in success_sections:
             header = f"## {section.task_title} · {section.employee_type.capitalize()}"
@@ -314,8 +316,5 @@ class ResultMerger:
         """Build a concise error summary, or None if no failures."""
         if not failed:
             return None
-        parts = [
-            f"[{t.title}] {t.error or 'Unknown error.'}"
-            for t in failed
-        ]
+        parts = [f"[{t.title}] {t.error or 'Unknown error.'}" for t in failed]
         return "; ".join(parts)

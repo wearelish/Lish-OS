@@ -56,12 +56,12 @@ class ComponentState(Enum):
 # Allowed transitions: source → set of valid destination states
 _VALID_TRANSITIONS: dict[ComponentState, set[ComponentState]] = {
     ComponentState.UNREGISTERED: {ComponentState.REGISTERED},
-    ComponentState.REGISTERED:   {ComponentState.INITIALIZING, ComponentState.ERROR},
+    ComponentState.REGISTERED: {ComponentState.INITIALIZING, ComponentState.ERROR},
     ComponentState.INITIALIZING: {ComponentState.RUNNING, ComponentState.ERROR},
-    ComponentState.RUNNING:      {ComponentState.STOPPING, ComponentState.ERROR},
-    ComponentState.STOPPING:     {ComponentState.STOPPED, ComponentState.ERROR},
-    ComponentState.STOPPED:      {ComponentState.REGISTERED},   # allow re-init
-    ComponentState.ERROR:        {ComponentState.REGISTERED},   # allow recovery
+    ComponentState.RUNNING: {ComponentState.STOPPING, ComponentState.ERROR},
+    ComponentState.STOPPING: {ComponentState.STOPPED, ComponentState.ERROR},
+    ComponentState.STOPPED: {ComponentState.REGISTERED},  # allow re-init
+    ComponentState.ERROR: {ComponentState.REGISTERED},  # allow recovery
 }
 
 
@@ -92,7 +92,9 @@ class LifecycleManager:
             ValueError: If the name is already registered.
         """
         if name in self._states:
-            raise ValueError(f"Component '{name}' is already registered in the lifecycle manager.")
+            raise ValueError(
+                f"Component '{name}' is already registered in the lifecycle manager."
+            )
         self._states[name] = ComponentState.REGISTERED
         self._locks[name] = asyncio.Lock()
         self._metadata[name] = {}
@@ -134,7 +136,9 @@ class LifecycleManager:
             LifecycleError: If the transition is invalid.
         """
         if name not in self._states:
-            raise KeyError(f"Component '{name}' is not registered in the lifecycle manager.")
+            raise KeyError(
+                f"Component '{name}' is not registered in the lifecycle manager."
+            )
 
         async with self._locks[name]:
             current = self._states[name]
@@ -194,12 +198,8 @@ class LifecycleManager:
 
     def all_running(self) -> bool:
         """Return ``True`` if every registered component is RUNNING."""
-        return all(
-            s == ComponentState.RUNNING for s in self._states.values()
-        )
+        return all(s == ComponentState.RUNNING for s in self._states.values())
 
     def __repr__(self) -> str:
-        summary = ", ".join(
-            f"{n}={s.name}" for n, s in self._states.items()
-        )
+        summary = ", ".join(f"{n}={s.name}" for n, s in self._states.items())
         return f"<LifecycleManager [{summary}]>"

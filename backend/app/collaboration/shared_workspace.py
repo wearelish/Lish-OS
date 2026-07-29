@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 
@@ -47,7 +47,7 @@ class WorkspaceEntry:
     worker_type: str
     content: str
     metadata: dict[str, Any] = field(default_factory=dict)
-    published_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    published_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     revision: int = 1
 
     def to_dict(self) -> dict[str, Any]:
@@ -78,7 +78,7 @@ class ProgressNote:
     worker_type: str
     message: str
     pct_done: float | None = None
-    posted_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    posted_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -107,7 +107,7 @@ class ActivityRecord:
     worker_id: str
     subject: str
     detail: str = ""
-    occurred_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    occurred_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict[str, Any]:
         return {

@@ -96,49 +96,41 @@ Regression
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app.collaboration.shared_workspace import (
-    SharedWorkspace,
-    WorkspaceConflict,
-    WorkspaceEntry,
-    ProgressNote,
-    ActivityRecord,
-)
-from app.collaboration.dependency_resolver import (
-    DependencyResolver,
-    DependencyCycleError,
-    ExecutionWave,
-    CriticalPath,
-    DependencyNode,
-)
-from app.collaboration.conflict_resolver import (
-    ConflictResolver,
-    ConflictType,
-    ResolutionStrategy,
-    Conflict,
-    ConflictReport,
-)
-from app.collaboration.result_merger import (
-    ResultMerger,
-    MergedResult,
-    ContributionSection,
-)
-from app.collaboration.task_coordinator import (
-    CollaborationTask,
-    CollaborationTaskStatus,
-    TaskCoordinator,
-    CoordinationResult,
-    WorkerInfo,
-)
 from app.collaboration.collaboration_manager import (
     CollaborationManager,
     CollaborationSession,
     CollaborationStatus,
+)
+from app.collaboration.conflict_resolver import (
+    Conflict,
+    ConflictReport,
+    ConflictResolver,
+    ConflictType,
+    ResolutionStrategy,
+)
+from app.collaboration.dependency_resolver import (
+    DependencyCycleError,
+    DependencyResolver,
+)
+from app.collaboration.result_merger import (
+    ResultMerger,
+)
+from app.collaboration.shared_workspace import (
+    SharedWorkspace,
+    WorkspaceConflict,
+)
+from app.collaboration.task_coordinator import (
+    CollaborationTask,
+    CollaborationTaskStatus,
+    CoordinationResult,
+    TaskCoordinator,
+    WorkerInfo,
 )
 from app.main import app
 
@@ -151,6 +143,7 @@ def anyio_backend() -> str:
 # ═══════════════════════════════════════════════════════════════════════════════
 # Helpers
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 def _make_collab_task(
     title: str = "Do work",
@@ -227,6 +220,7 @@ def _make_planner(n: int = 2, chain: bool = False) -> MagicMock:
 # ═══════════════════════════════════════════════════════════════════════════════
 # SharedWorkspace
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 @pytest.mark.anyio
 async def test_workspace_publish_creates_entry() -> None:
@@ -371,6 +365,7 @@ async def test_workspace_keys_listing() -> None:
 # ═══════════════════════════════════════════════════════════════════════════════
 # DependencyResolver
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 def _dep_task(task_id: str, deps: list[str] | None = None) -> MagicMock:
     t = MagicMock()
@@ -517,6 +512,7 @@ def test_dependency_resolver_empty_input() -> None:
 # ConflictResolver
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def _conflict_task(
     task_id: str | None = None,
     title: str = "Do work",
@@ -550,7 +546,9 @@ def test_conflict_resolver_duplicate_work_detected() -> None:
         _conflict_task(title="Write docs"),
     ]
     report = resolver.detect("collab-1", tasks, {}, {})
-    dupes = [c for c in report.conflicts if c.conflict_type == ConflictType.DUPLICATE_WORK]
+    dupes = [
+        c for c in report.conflicts if c.conflict_type == ConflictType.DUPLICATE_WORK
+    ]
     assert len(dupes) == 1
 
 
@@ -558,11 +556,14 @@ def test_conflict_resolver_conflicting_conclusions_detected() -> None:
     resolver = ConflictResolver()
     tasks = [
         _conflict_task(title="Security audit", output="The system is secure and safe."),
-        _conflict_task(title="Pen test", output="Found a critical vulnerability and risk."),
+        _conflict_task(
+            title="Pen test", output="Found a critical vulnerability and risk."
+        ),
     ]
     report = resolver.detect("collab-1", tasks, {}, {})
     conclusion_conflicts = [
-        c for c in report.conflicts
+        c
+        for c in report.conflicts
         if c.conflict_type == ConflictType.CONFLICTING_CONCLUSIONS
     ]
     assert len(conclusion_conflicts) >= 1
@@ -576,8 +577,7 @@ def test_conflict_resolver_edit_conflicts_from_revision() -> None:
     entry.worker_id = "worker-A"
     report = resolver.detect("collab-1", [], {"shared_doc": entry}, {})
     edit_conflicts = [
-        c for c in report.conflicts
-        if c.conflict_type == ConflictType.CONFLICTING_EDITS
+        c for c in report.conflicts if c.conflict_type == ConflictType.CONFLICTING_EDITS
     ]
     assert len(edit_conflicts) == 1
 
@@ -588,7 +588,9 @@ def test_conflict_resolver_no_edit_conflict_at_revision_one() -> None:
     entry.revision = 1
     entry.worker_id = "worker-A"
     report = resolver.detect("collab-1", [], {"k": entry}, {})
-    edit_conflicts = [c for c in report.conflicts if c.conflict_type == ConflictType.CONFLICTING_EDITS]
+    edit_conflicts = [
+        c for c in report.conflicts if c.conflict_type == ConflictType.CONFLICTING_EDITS
+    ]
     assert len(edit_conflicts) == 0
 
 
@@ -641,18 +643,27 @@ def test_conflict_resolver_resolve_escalated_stays_unresolved() -> None:
 def test_conflict_report_counts() -> None:
     resolver = ConflictResolver()
     c1 = Conflict(
-        conflict_id="1", conflict_type=ConflictType.DUPLICATE_WORK,
-        task_ids=[], worker_ids=[], description="",
+        conflict_id="1",
+        conflict_type=ConflictType.DUPLICATE_WORK,
+        task_ids=[],
+        worker_ids=[],
+        description="",
         resolution=ResolutionStrategy.AUTO_RESOLVED,
     )
     c2 = Conflict(
-        conflict_id="2", conflict_type=ConflictType.CONFLICTING_CONCLUSIONS,
-        task_ids=[], worker_ids=[], description="",
+        conflict_id="2",
+        conflict_type=ConflictType.CONFLICTING_CONCLUSIONS,
+        task_ids=[],
+        worker_ids=[],
+        description="",
         resolution=ResolutionStrategy.MERGED,
     )
     c3 = Conflict(
-        conflict_id="3", conflict_type=ConflictType.RESOURCE_OWNERSHIP,
-        task_ids=[], worker_ids=[], description="",
+        conflict_id="3",
+        conflict_type=ConflictType.RESOURCE_OWNERSHIP,
+        task_ids=[],
+        worker_ids=[],
+        description="",
         resolution=ResolutionStrategy.ESCALATED_TO_PLANNER,
     )
     report = ConflictReport(collaboration_id="c1", conflicts=[c1, c2, c3])
@@ -675,6 +686,7 @@ def test_conflict_report_to_dict_shape() -> None:
 # ResultMerger
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def _success_task(title: str, employee: str, output: str) -> CollaborationTask:
     t = _make_collab_task(title=title, employee_type=employee)
     t.status = CollaborationTaskStatus.SUCCESS
@@ -683,7 +695,9 @@ def _success_task(title: str, employee: str, output: str) -> CollaborationTask:
     return t
 
 
-def _failed_task(title: str, employee: str, error: str = "Timeout") -> CollaborationTask:
+def _failed_task(
+    title: str, employee: str, error: str = "Timeout"
+) -> CollaborationTask:
     t = _make_collab_task(title=title, employee_type=employee)
     t.status = CollaborationTaskStatus.FAILED
     t.output = ""
@@ -780,10 +794,20 @@ def test_merged_result_to_dict_shape() -> None:
     result = merger.merge("c1", "Goal", tasks)
     d = result.to_dict()
     required = [
-        "collaboration_id", "goal", "narrative", "sections",
-        "is_successful", "total_tasks", "successful_count",
-        "failed_count", "skipped_count", "duplicates_removed",
-        "total_duration_ms", "wall_duration_ms", "error_summary", "merged_at",
+        "collaboration_id",
+        "goal",
+        "narrative",
+        "sections",
+        "is_successful",
+        "total_tasks",
+        "successful_count",
+        "failed_count",
+        "skipped_count",
+        "duplicates_removed",
+        "total_duration_ms",
+        "wall_duration_ms",
+        "error_summary",
+        "merged_at",
     ]
     for key in required:
         assert key in d, f"Missing key in MergedResult.to_dict(): {key}"
@@ -804,6 +828,7 @@ def test_result_merger_empty_output_task_skipped_in_narrative() -> None:
 # ═══════════════════════════════════════════════════════════════════════════════
 # TaskCoordinator
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 @pytest.mark.anyio
 async def test_coordinator_empty_tasks() -> None:
@@ -923,6 +948,7 @@ async def test_coordinator_dependency_cycle_all_fail() -> None:
 # ═══════════════════════════════════════════════════════════════════════════════
 # CollaborationManager
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 def _make_collaboration_manager(
     n_tasks: int = 2,
@@ -1061,6 +1087,7 @@ def test_collaboration_manager_workspace_key_is_slug() -> None:
 # API endpoints
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def _make_mock_session(
     status: str = "COMPLETED",
     goal: str = "Test goal",
@@ -1073,9 +1100,9 @@ def _make_mock_session(
     session.collaboration_id = str(uuid.uuid4())
     session.goal = goal
     session.status = CS[status]
-    session.created_at = datetime.now(timezone.utc)
-    session.started_at = datetime.now(timezone.utc)
-    session.completed_at = datetime.now(timezone.utc)
+    session.created_at = datetime.now(UTC)
+    session.started_at = datetime.now(UTC)
+    session.completed_at = datetime.now(UTC)
     session.wall_duration_ms = 1234.5
     session.error = None
     session.timeline = []
@@ -1096,8 +1123,8 @@ def _make_mock_session(
         t.worker_id = str(uuid.uuid4())
         t.output = "Output text"
         t.error = None
-        t.started_at = datetime.now(timezone.utc)
-        t.completed_at = datetime.now(timezone.utc)
+        t.started_at = datetime.now(UTC)
+        t.completed_at = datetime.now(UTC)
         t.duration_ms = 500.0
         tasks.append(t)
     session.tasks = tasks
@@ -1134,7 +1161,7 @@ def _make_mock_session(
     mr.duplicates_removed = 0
     mr.total_duration_ms = 1000.0
     mr.error_summary = None
-    mr.merged_at = datetime.now(timezone.utc)
+    mr.merged_at = datetime.now(UTC)
     session.merged_result = mr
 
     return session
@@ -1156,8 +1183,12 @@ def _make_mock_manager(
 @pytest.mark.anyio
 async def test_api_start_collaboration_returns_202() -> None:
     mock_mgr, mock_session = _make_mock_manager()
-    with patch("app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    with patch(
+        "app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/api/v1/collaboration/start",
                 json={"goal": "Analyse the repository"},
@@ -1172,8 +1203,12 @@ async def test_api_start_collaboration_returns_202() -> None:
 async def test_api_get_collaboration_returns_200() -> None:
     mock_mgr, mock_session = _make_mock_manager()
     collab_id = mock_session.collaboration_id
-    with patch("app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    with patch(
+        "app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.get(f"/api/v1/collaboration/{collab_id}")
     assert resp.status_code == 200
     data = resp.json()
@@ -1184,8 +1219,12 @@ async def test_api_get_collaboration_returns_200() -> None:
 async def test_api_get_collaboration_404_unknown() -> None:
     mock_mgr = MagicMock()
     mock_mgr.get_session = MagicMock(return_value=None)
-    with patch("app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    with patch(
+        "app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.get("/api/v1/collaboration/does-not-exist")
     assert resp.status_code == 404
 
@@ -1194,8 +1233,12 @@ async def test_api_get_collaboration_404_unknown() -> None:
 async def test_api_get_timeline_returns_200() -> None:
     mock_mgr, mock_session = _make_mock_manager()
     collab_id = mock_session.collaboration_id
-    with patch("app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    with patch(
+        "app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.get(f"/api/v1/collaboration/{collab_id}/timeline")
     assert resp.status_code == 200
     data = resp.json()
@@ -1207,8 +1250,12 @@ async def test_api_get_timeline_returns_200() -> None:
 async def test_api_get_results_completed_returns_200() -> None:
     mock_mgr, mock_session = _make_mock_manager(status="COMPLETED")
     collab_id = mock_session.collaboration_id
-    with patch("app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    with patch(
+        "app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.get(f"/api/v1/collaboration/{collab_id}/results")
     assert resp.status_code == 200
     data = resp.json()
@@ -1220,8 +1267,12 @@ async def test_api_get_results_completed_returns_200() -> None:
 async def test_api_get_results_409_when_still_running() -> None:
     mock_mgr, mock_session = _make_mock_manager(status="RUNNING")
     collab_id = mock_session.collaboration_id
-    with patch("app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    with patch(
+        "app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.get(f"/api/v1/collaboration/{collab_id}/results")
     assert resp.status_code == 409
 
@@ -1230,8 +1281,12 @@ async def test_api_get_results_409_when_still_running() -> None:
 async def test_api_get_workspace_returns_200() -> None:
     mock_mgr, mock_session = _make_mock_manager()
     collab_id = mock_session.collaboration_id
-    with patch("app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    with patch(
+        "app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.get(f"/api/v1/collaboration/{collab_id}/workspace")
     assert resp.status_code == 200
     data = resp.json()
@@ -1242,8 +1297,12 @@ async def test_api_get_workspace_returns_200() -> None:
 @pytest.mark.anyio
 async def test_api_list_collaborations_returns_200() -> None:
     mock_mgr, mock_session = _make_mock_manager()
-    with patch("app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    with patch(
+        "app.api.v1.collaboration._get_collaboration_manager", return_value=mock_mgr
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.get("/api/v1/collaboration")
     assert resp.status_code == 200
     assert isinstance(resp.json(), list)
@@ -1252,11 +1311,16 @@ async def test_api_list_collaborations_returns_200() -> None:
 @pytest.mark.anyio
 async def test_api_start_503_when_kernel_not_initialized() -> None:
     from fastapi import HTTPException
+
     with patch(
         "app.api.v1.collaboration._get_collaboration_manager",
-        side_effect=HTTPException(status_code=503, detail="Kernel not yet initialized."),
+        side_effect=HTTPException(
+            status_code=503, detail="Kernel not yet initialized."
+        ),
     ):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/api/v1/collaboration/start",
                 json={"goal": "Test"},
@@ -1268,16 +1332,18 @@ async def test_api_start_503_when_kernel_not_initialized() -> None:
 # Regression / import tests
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def test_collaboration_package_imports() -> None:
     """All public symbols are importable from app.collaboration."""
     from app.collaboration import (
         CollaborationManager,
-        TaskCoordinator,
-        DependencyResolver,
         ConflictResolver,
-        SharedWorkspace,
+        DependencyResolver,
         ResultMerger,
+        SharedWorkspace,
+        TaskCoordinator,
     )
+
     assert CollaborationManager is not None
     assert TaskCoordinator is not None
     assert DependencyResolver is not None
@@ -1289,6 +1355,7 @@ def test_collaboration_package_imports() -> None:
 def test_existing_task_planner_unaffected() -> None:
     """CollaborationManager must not change TaskPlanner behaviour."""
     from app.employees.planner import TaskPlanner
+
     planner = TaskPlanner()
     plan = planner.plan("Build a REST API")
     assert plan.is_valid
@@ -1299,9 +1366,20 @@ def test_collab_task_to_dict_shape() -> None:
     task = _make_collab_task("My task", "researcher")
     d = task.to_dict()
     required = [
-        "id", "title", "description", "employee_type", "dependencies",
-        "workspace_key", "priority", "status", "worker_id", "output",
-        "error", "started_at", "completed_at", "duration_ms",
+        "id",
+        "title",
+        "description",
+        "employee_type",
+        "dependencies",
+        "workspace_key",
+        "priority",
+        "status",
+        "worker_id",
+        "output",
+        "error",
+        "started_at",
+        "completed_at",
+        "duration_ms",
     ]
     for k in required:
         assert k in d, f"Missing key: {k}"
@@ -1315,7 +1393,7 @@ def test_coordination_result_properties() -> None:
     result = CoordinationResult(
         collaboration_id="c1",
         tasks=tasks,
-        started_at=datetime.now(timezone.utc),
+        started_at=datetime.now(UTC),
     )
     assert result.total == 2
     assert result.successful == 1
@@ -1330,7 +1408,7 @@ def test_worker_info_to_dict() -> None:
         task_id="t1",
         task_title="Implement feature",
         status="WORKING",
-        started_at=datetime.now(timezone.utc),
+        started_at=datetime.now(UTC),
     )
     d = w.to_dict()
     assert d["worker_id"] == "w1"

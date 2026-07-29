@@ -49,10 +49,14 @@ class EventBus:
         Returns:
             A decorator that registers and returns the handler unchanged.
         """
+
         def decorator(handler: Handler) -> Handler:
             self._handlers[event].append(handler)
-            logger.debug("event handler registered", event=event, handler=handler.__name__)
+            logger.debug(
+                "event handler registered", event=event, handler=handler.__name__
+            )
             return handler
+
         return decorator
 
     async def emit(self, event: str, payload: dict[str, Any] | None = None) -> None:

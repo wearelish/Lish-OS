@@ -18,7 +18,7 @@ regardless of age, so they always surface.
 from __future__ import annotations
 
 import math
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -27,10 +27,10 @@ if TYPE_CHECKING:
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 
-_HALF_LIFE_DAYS  = 30.0          # recency half-life
-_LAMBDA          = math.log(2) / _HALF_LIFE_DAYS
-_CRITICAL_FLOOR  = 0.8           # minimum score for importance == 1.0
-_IMPORTANCE_MIN  = 0.5           # weight floor when importance == 0.0
+_HALF_LIFE_DAYS = 30.0  # recency half-life
+_LAMBDA = math.log(2) / _HALF_LIFE_DAYS
+_CRITICAL_FLOOR = 0.8  # minimum score for importance == 1.0
+_IMPORTANCE_MIN = 0.5  # weight floor when importance == 0.0
 
 
 class MemoryRanker:
@@ -48,10 +48,10 @@ class MemoryRanker:
 
     def rank(
         self,
-        candidates: list[tuple["MemoryRecord", float]],
+        candidates: list[tuple[MemoryRecord, float]],
         *,
         now: datetime | None = None,
-    ) -> list[tuple["MemoryRecord", float]]:
+    ) -> list[tuple[MemoryRecord, float]]:
         """Rank a list of (record, raw_relevance) pairs.
 
         Args:
@@ -66,9 +66,9 @@ class MemoryRanker:
         if not candidates:
             return []
 
-        now = now or datetime.now(timezone.utc)
+        now = now or datetime.now(UTC)
 
-        scored: list[tuple["MemoryRecord", float]] = []
+        scored: list[tuple[MemoryRecord, float]] = []
         for record, relevance in candidates:
             final = self._score(record, relevance, now)
             scored.append((record, final))
@@ -78,24 +78,24 @@ class MemoryRanker:
 
     def score_single(
         self,
-        record: "MemoryRecord",
+        record: MemoryRecord,
         relevance: float,
         *,
         now: datetime | None = None,
     ) -> float:
         """Score a single record."""
-        return self._score(record, relevance, now or datetime.now(timezone.utc))
+        return self._score(record, relevance, now or datetime.now(UTC))
 
     # ── Private ───────────────────────────────────────────────────────────────
 
     def _score(
         self,
-        record: "MemoryRecord",
+        record: MemoryRecord,
         relevance: float,
         now: datetime,
     ) -> float:
         importance = max(0.0, min(1.0, record.importance_score))
-        recency    = self._recency_weight(record.created_at, now)
+        recency = self._recency_weight(record.created_at, now)
         importance_w = _IMPORTANCE_MIN + (1.0 - _IMPORTANCE_MIN) * importance
         final = relevance * importance_w * recency
 
@@ -110,8 +110,8 @@ class MemoryRanker:
         try:
             created = datetime.fromisoformat(created_at_iso)
             if created.tzinfo is None:
-                created = created.replace(tzinfo=timezone.utc)
+                created = created.replace(tzinfo=UTC)
             age_days = (now - created).total_seconds() / 86400.0
             return math.exp(-self._lambda * max(age_days, 0.0))
         except (ValueError, TypeError):
-            return 1.0   # if timestamp is unparseable, treat as brand new
+            return 1.0  # if timestamp is unparseable, treat as brand new

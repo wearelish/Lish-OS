@@ -45,11 +45,13 @@ External services are mocked at the dependency boundary.
 from __future__ import annotations
 
 import uuid
+from datetime import UTC
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from app.employees.base_employee import (
+    _EMPLOYEE_REGISTRY_DISCOVERY,
     BaseEmployee,
     EmployeeCapability,
     EmployeeConfig,
@@ -57,12 +59,10 @@ from app.employees.base_employee import (
     EmployeeState,
     TaskContext,
     TaskResult,
-    _EMPLOYEE_REGISTRY_DISCOVERY,
     employee_type,
 )
 from app.employees.employee_manager import EmployeeManager
 from app.employees.employee_registry import EmployeeRegistry
-
 
 # ── Fixtures / helpers ────────────────────────────────────────────────────────
 
@@ -241,8 +241,18 @@ async def test_employee_get_metadata_shape() -> None:
 async def test_employee_to_dict_shape() -> None:
     emp = EchoEmployee(config=_make_config())
     d = emp.to_dict()
-    for key in ("id", "name", "role", "type", "model", "state", "capabilities",
-                "tasks_run", "tasks_failed", "created_at"):
+    for key in (
+        "id",
+        "name",
+        "role",
+        "type",
+        "model",
+        "state",
+        "capabilities",
+        "tasks_run",
+        "tasks_failed",
+        "created_at",
+    ):
         assert key in d, f"Missing key: {key}"
     assert d["type"] == "echo"
     assert d["state"] == "UNINITIALIZED"
@@ -509,7 +519,7 @@ async def test_manager_health_shape() -> None:
 
 def _make_mock_employee_service() -> MagicMock:
     """Return a MagicMock EmployeeService with all methods stubbed."""
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from app.schemas.employee import (
         EmployeeCapabilitySchema,
@@ -522,7 +532,7 @@ def _make_mock_employee_service() -> MagicMock:
         StopEmployeeResponse,
     )
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     employee_id = str(uuid.uuid4())
 
     cap = EmployeeCapabilitySchema(
@@ -599,7 +609,6 @@ def _make_mock_employee_service() -> MagicMock:
 async def test_api_list_employees_returns_200() -> None:
     from httpx import ASGITransport, AsyncClient
 
-    from app.api.v1.employees import _get_employee_service
     from app.main import app
 
     mock_svc = _make_mock_employee_service()

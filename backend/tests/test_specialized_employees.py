@@ -48,19 +48,23 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from app.employees.base_employee import (
+    _EMPLOYEE_REGISTRY_DISCOVERY,
     EmployeeCapability,
     EmployeeConfig,
     EmployeeState,
-    TaskContext,
     TaskResult,
-    _EMPLOYEE_REGISTRY_DISCOVERY,
 )
 from app.employees.employee_registry import EmployeeRegistry
-from app.employees.types.ceo import CEOEmployee, _SYSTEM_PROMPT as CEO_PROMPT
-from app.employees.types.designer import DesignerEmployee, _SYSTEM_PROMPT as DESIGNER_PROMPT
-from app.employees.types.developer import DeveloperEmployee, _SYSTEM_PROMPT as DEV_PROMPT
-from app.employees.types.marketing import MarketingEmployee, _SYSTEM_PROMPT as MKT_PROMPT
-from app.employees.types.researcher import ResearcherEmployee, _SYSTEM_PROMPT as RES_PROMPT
+from app.employees.types.ceo import _SYSTEM_PROMPT as CEO_PROMPT
+from app.employees.types.ceo import CEOEmployee
+from app.employees.types.designer import _SYSTEM_PROMPT as DESIGNER_PROMPT
+from app.employees.types.designer import DesignerEmployee
+from app.employees.types.developer import _SYSTEM_PROMPT as DEV_PROMPT
+from app.employees.types.developer import DeveloperEmployee
+from app.employees.types.marketing import _SYSTEM_PROMPT as MKT_PROMPT
+from app.employees.types.marketing import MarketingEmployee
+from app.employees.types.researcher import _SYSTEM_PROMPT as RES_PROMPT
+from app.employees.types.researcher import ResearcherEmployee
 
 # All five employee classes in a list for parametrised tests
 ALL_EMPLOYEE_CLASSES = [
@@ -173,7 +177,9 @@ def test_employee_metadata_non_empty(cls: type) -> None:
 @pytest.mark.parametrize("cls", ALL_EMPLOYEE_CLASSES)
 def test_capability_names_are_unique(cls: type) -> None:
     names = [c.name for c in cls.capabilities]
-    assert len(names) == len(set(names)), f"{cls.__name__} has duplicate capability names"
+    assert len(names) == len(set(names)), (
+        f"{cls.__name__} has duplicate capability names"
+    )
 
 
 @pytest.mark.parametrize("cls", ALL_EMPLOYEE_CLASSES)
@@ -389,13 +395,16 @@ async def test_execute_uses_employee_model(cls: type) -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("cls, expected_prompt", [
-    (CEOEmployee, CEO_PROMPT),
-    (DeveloperEmployee, DEV_PROMPT),
-    (DesignerEmployee, DESIGNER_PROMPT),
-    (ResearcherEmployee, RES_PROMPT),
-    (MarketingEmployee, MKT_PROMPT),
-])
+@pytest.mark.parametrize(
+    "cls, expected_prompt",
+    [
+        (CEOEmployee, CEO_PROMPT),
+        (DeveloperEmployee, DEV_PROMPT),
+        (DesignerEmployee, DESIGNER_PROMPT),
+        (ResearcherEmployee, RES_PROMPT),
+        (MarketingEmployee, MKT_PROMPT),
+    ],
+)
 def test_default_system_prompt_applied_when_empty(
     cls: type, expected_prompt: str
 ) -> None:
@@ -461,8 +470,18 @@ async def test_manager_start_employee_by_type_name(cls: type) -> None:
 def test_to_dict_includes_expected_fields(cls: type) -> None:
     emp = _make_employee(cls)
     d = emp.to_dict()
-    for key in ("id", "name", "role", "type", "model", "state",
-                "description", "capabilities", "tasks_run", "tasks_failed"):
+    for key in (
+        "id",
+        "name",
+        "role",
+        "type",
+        "model",
+        "state",
+        "description",
+        "capabilities",
+        "tasks_run",
+        "tasks_failed",
+    ):
         assert key in d, f"{cls.__name__}.to_dict() missing key '{key}'"
     assert d["type"] == cls.employee_type
 

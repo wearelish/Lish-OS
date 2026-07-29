@@ -38,7 +38,6 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
 
-
 # ── Value objects ─────────────────────────────────────────────────────────────
 
 
@@ -126,7 +125,9 @@ class ToolResult:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def success_result(cls, output: str, data: Any = None, **metadata: Any) -> "ToolResult":
+    def success_result(
+        cls, output: str, data: Any = None, **metadata: Any
+    ) -> ToolResult:
         """Create a successful result.
 
         Args:
@@ -137,7 +138,7 @@ class ToolResult:
         return cls(output=output, success=True, data=data, metadata=metadata)
 
     @classmethod
-    def failure(cls, error: str, **metadata: Any) -> "ToolResult":
+    def failure(cls, error: str, **metadata: Any) -> ToolResult:
         """Create a failure result.
 
         Args:
@@ -252,9 +253,7 @@ class BaseTool(ABC):
 
     def __repr__(self) -> str:
         return (
-            f"<{self.__class__.__name__} "
-            f"name={self.name!r} "
-            f"category={self.category!r}>"
+            f"<{self.__class__.__name__} name={self.name!r} category={self.category!r}>"
         )
 
 
@@ -302,7 +301,7 @@ class ToolExecutionResult:
         employee_type: str | None,
         execution_time_ms: float,
         extra_metadata: dict[str, Any] | None = None,
-    ) -> "ToolExecutionResult":
+    ) -> ToolExecutionResult:
         """Build from an underlying :class:`ToolResult`.
 
         Args:
@@ -337,7 +336,7 @@ class ToolExecutionResult:
         employee_type: str | None,
         reason: str,
         execution_time_ms: float = 0.0,
-    ) -> "ToolExecutionResult":
+    ) -> ToolExecutionResult:
         """Build a permission-denied result.
 
         Args:
@@ -366,7 +365,7 @@ class ToolExecutionResult:
         tool_name: str,
         employee_type: str | None,
         execution_time_ms: float = 0.0,
-    ) -> "ToolExecutionResult":
+    ) -> ToolExecutionResult:
         """Build a tool-not-found result.
 
         Args:

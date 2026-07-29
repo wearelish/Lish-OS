@@ -27,6 +27,7 @@ def anyio_backend() -> str:
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+
 def _make_healthy_service() -> MagicMock:
     """Return a mock HealthService whose check() resolves to a healthy response."""
     from app.schemas.health import HealthResponseSchema, ServiceHealthSchema
@@ -60,6 +61,7 @@ def _make_degraded_service() -> MagicMock:
 
 
 # ── Tests ─────────────────────────────────────────────────────────────────────
+
 
 @pytest.mark.anyio
 async def test_health_returns_200_when_healthy() -> None:

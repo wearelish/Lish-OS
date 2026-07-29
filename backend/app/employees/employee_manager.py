@@ -63,9 +63,9 @@ class EmployeeManager:
         self,
         registry: EmployeeRegistry,
         *,
-        runtime: "RuntimeManager | None" = None,
-        memory: "MemoryManager | None" = None,
-        tools: "ToolManager | None" = None,
+        runtime: RuntimeManager | None = None,
+        memory: MemoryManager | None = None,
+        tools: ToolManager | None = None,
     ) -> None:
         self._registry = registry
         self._runtime = runtime
@@ -108,7 +108,7 @@ class EmployeeManager:
         system_prompt: str = "",
         max_tokens: int = 2048,
         metadata: dict[str, Any] | None = None,
-    ) -> "Any":  # returns BaseEmployee
+    ) -> Any:  # returns BaseEmployee
         """Spawn a new employee instance of the given type.
 
         Creates a default :class:`EmployeeConfig`, then delegates to
@@ -220,7 +220,7 @@ class EmployeeManager:
         employee = self._registry.get_instance(instance_id)
         return employee.get_metadata().to_dict()
 
-    def get_instance_or_none(self, instance_id: str) -> "Any":
+    def get_instance_or_none(self, instance_id: str) -> Any:
         """Return an instance by ID, or ``None``."""
         return self._registry.get_instance_or_none(instance_id)
 
@@ -259,15 +259,15 @@ class EmployeeManager:
 
     # ── Dependency updaters ───────────────────────────────────────────────────
 
-    def set_runtime(self, runtime: "RuntimeManager") -> None:
+    def set_runtime(self, runtime: RuntimeManager) -> None:
         """Update the runtime injected into future employee spawns."""
         self._runtime = runtime
 
-    def set_memory(self, memory: "MemoryManager") -> None:
+    def set_memory(self, memory: MemoryManager) -> None:
         """Update the memory manager injected into future employee spawns."""
         self._memory = memory
 
-    def set_tools(self, tools: "ToolManager") -> None:
+    def set_tools(self, tools: ToolManager) -> None:
         """Update the tool manager injected into future employee spawns."""
         self._tools = tools
 

@@ -18,7 +18,7 @@ Supports:
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from app.core.logging import get_logger
 from app.knowledge.ranker import MemoryRanker
@@ -41,13 +41,13 @@ class MemoryRetriever:
 
     def __init__(
         self,
-        store: "MemoryStore",
-        indexer: "MemoryIndexer",
+        store: MemoryStore,
+        indexer: MemoryIndexer,
         ranker: MemoryRanker | None = None,
     ) -> None:
-        self._store   = store
+        self._store = store
         self._indexer = indexer
-        self._ranker  = ranker or MemoryRanker()
+        self._ranker = ranker or MemoryRanker()
 
     # ── Public ────────────────────────────────────────────────────────────────
 
@@ -59,7 +59,7 @@ class MemoryRetriever:
         limit: int = 10,
         min_score: float = 0.0,
         memory_type: str | None = None,
-    ) -> list[tuple["MemoryRecord", float]]:
+    ) -> list[tuple[MemoryRecord, float]]:
         """Unified search: FTS + TF-IDF merged and ranked.
 
         Args:
@@ -77,7 +77,7 @@ class MemoryRetriever:
 
         # 1. FTS search
         fts_results = self._store.fts_search(query, limit=limit * 3)
-        fts_by_id: dict[str, tuple["MemoryRecord", float]] = {
+        fts_by_id: dict[str, tuple[MemoryRecord, float]] = {
             r.memory_id: (r, s) for r, s in fts_results
         }
 
@@ -87,7 +87,7 @@ class MemoryRetriever:
 
         # 3. Merge: union of both result sets
         all_ids = set(fts_by_id) | set(tfidf_by_id)
-        merged: dict[str, tuple["MemoryRecord", float]] = {}
+        merged: dict[str, tuple[MemoryRecord, float]] = {}
 
         for mid in all_ids:
             if mid in fts_by_id:
@@ -107,13 +107,13 @@ class MemoryRetriever:
         # 4. Apply filters
         if repository_id is not None:
             candidates = [
-                (r, s) for r, s in candidates
-                if r.repository_id == repository_id
+                (r, s) for r, s in candidates if r.repository_id == repository_id
             ]
         if memory_type is not None:
             type_val = memory_type.lower()
             candidates = [
-                (r, s) for r, s in candidates
+                (r, s)
+                for r, s in candidates
                 if (r.type.value if hasattr(r.type, "value") else r.type) == type_val
             ]
 
@@ -130,10 +130,10 @@ class MemoryRetriever:
         *,
         repository_id: str | None = None,
         limit: int = 10,
-    ) -> list[tuple["MemoryRecord", float]]:
+    ) -> list[tuple[MemoryRecord, float]]:
         """TF-IDF cosine search only (no FTS)."""
         hits = self._indexer.search(query, top_k=limit * 2)
-        candidates: list[tuple["MemoryRecord", float]] = []
+        candidates: list[tuple[MemoryRecord, float]] = []
         for mid, score in hits:
             rec = self._store.get(mid)
             if rec is None:
@@ -149,7 +149,7 @@ class MemoryRetriever:
         *,
         limit: int = 50,
         order_by: str = "importance_score DESC",
-    ) -> list["MemoryRecord"]:
+    ) -> list[MemoryRecord]:
         """Return all memories scoped to a repository, ordered by importance."""
         return self._store.list_all(
             repository_id=repository_id,
@@ -162,15 +162,17 @@ class MemoryRetriever:
         tags: list[str],
         *,
         limit: int = 20,
-    ) -> list["MemoryRecord"]:
+    ) -> list[MemoryRecord]:
         """Return memories that have ALL of the specified tags."""
         return self._store.list_all(tags=tags, limit=limit)
 
-    def recent(self, *, limit: int = 20) -> list["MemoryRecord"]:
+    def recent(self, *, limit: int = 20) -> list[MemoryRecord]:
         """Return most recently created memories."""
         return self._store.list_all(limit=limit, order_by="created_at DESC")
 
-    def important(self, *, limit: int = 20, min_importance: float = 0.7) -> list["MemoryRecord"]:
+    def important(
+        self, *, limit: int = 20, min_importance: float = 0.7
+    ) -> list[MemoryRecord]:
         """Return high-importance memories."""
         all_recs = self._store.list_all(
             limit=limit * 2, order_by="importance_score DESC"

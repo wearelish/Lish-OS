@@ -131,42 +131,42 @@ Regression
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
-from unittest.mock import AsyncMock, MagicMock, patch
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app.engineering.goal_interpreter import (
-    GoalCategory,
-    GoalInterpreter,
-    ComplexityLevel,
-    GoalInterpretation,
+from app.engineering.engineering_manager import EngineeringManager
+from app.engineering.engineering_reporter import (
+    EngineeringReport,
+    EngineeringReporter,
 )
 from app.engineering.engineering_session import (
     EngineeringSession,
-    EngineeringStatus,
     EngineeringStage,
+    EngineeringStatus,
     StageRecord,
 )
 from app.engineering.execution_supervisor import (
     ExecutionSupervisor,
+    SupervisorState,
     WorkerProgress,
     WorkerStatus,
-    SupervisorState,
+)
+from app.engineering.goal_interpreter import (
+    ComplexityLevel,
+    GoalCategory,
+    GoalInterpretation,
+    GoalInterpreter,
 )
 from app.engineering.validation_engine import (
+    CheckStatus,
+    ValidationCheck,
     ValidationEngine,
     ValidationResult,
-    ValidationCheck,
     ValidationSeverity,
-    CheckStatus,
 )
-from app.engineering.engineering_reporter import (
-    EngineeringReporter,
-    EngineeringReport,
-)
-from app.engineering.engineering_manager import EngineeringManager
 from app.main import app
 
 
@@ -179,14 +179,21 @@ def anyio_backend() -> str:
 # Helpers
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def _make_mock_planner(category: str = "software_development") -> MagicMock:
     plan = MagicMock()
     plan.total_tasks = 3
     plan.id = str(uuid.uuid4())
     plan.category = category
-    task1 = MagicMock(); task1.id = str(uuid.uuid4()); task1.title = "Research"
-    task2 = MagicMock(); task2.id = str(uuid.uuid4()); task2.title = "Implement"
-    task3 = MagicMock(); task3.id = str(uuid.uuid4()); task3.title = "Review"
+    task1 = MagicMock()
+    task1.id = str(uuid.uuid4())
+    task1.title = "Research"
+    task2 = MagicMock()
+    task2.id = str(uuid.uuid4())
+    task2.title = "Implement"
+    task3 = MagicMock()
+    task3.id = str(uuid.uuid4())
+    task3.title = "Review"
     plan.tasks = [task1, task2, task3]
     planner = MagicMock()
     planner.plan = MagicMock(return_value=plan)
@@ -227,12 +234,11 @@ def _make_mock_collab_manager(goal: str = "test goal") -> MagicMock:
 
 
 def _make_mock_memory() -> MagicMock:
-    from app.memory.memory_provider import MemorySearchResult
     result = MagicMock()
     result.entries = []
     mm = MagicMock()
     mm.search = AsyncMock(return_value=result)
-    mm.set    = AsyncMock(return_value=None)
+    mm.set = AsyncMock(return_value=None)
     return mm
 
 
@@ -240,8 +246,8 @@ def _make_mock_memory() -> MagicMock:
 # GoalInterpreter
 # ═══════════════════════════════════════════════════════════════════════════════
 
-class TestGoalInterpreter:
 
+class TestGoalInterpreter:
     def setup_method(self):
         self.interpreter = GoalInterpreter()
 
@@ -259,25 +265,46 @@ class TestGoalInterpreter:
         assert self.interpreter.classify("fix the crash in payment") == GoalCategory.BUG
 
     def test_classify_feature(self):
-        assert self.interpreter.classify("implement a new dashboard page") == GoalCategory.FEATURE
+        assert (
+            self.interpreter.classify("implement a new dashboard page")
+            == GoalCategory.FEATURE
+        )
 
     def test_classify_security(self):
-        assert self.interpreter.classify("fix SQL injection vulnerability") == GoalCategory.SECURITY
+        assert (
+            self.interpreter.classify("fix SQL injection vulnerability")
+            == GoalCategory.SECURITY
+        )
 
     def test_classify_testing(self):
-        assert self.interpreter.classify("add unit tests for the auth module") == GoalCategory.TESTING
+        assert (
+            self.interpreter.classify("add unit tests for the auth module")
+            == GoalCategory.TESTING
+        )
 
     def test_classify_performance(self):
-        assert self.interpreter.classify("optimize the slow database query") == GoalCategory.PERFORMANCE
+        assert (
+            self.interpreter.classify("optimize the slow database query")
+            == GoalCategory.PERFORMANCE
+        )
 
     def test_classify_documentation(self):
-        assert self.interpreter.classify("write docstrings for the API module") == GoalCategory.DOCUMENTATION
+        assert (
+            self.interpreter.classify("write docstrings for the API module")
+            == GoalCategory.DOCUMENTATION
+        )
 
     def test_classify_refactor(self):
-        assert self.interpreter.classify("refactor the payment module") == GoalCategory.REFACTOR
+        assert (
+            self.interpreter.classify("refactor the payment module")
+            == GoalCategory.REFACTOR
+        )
 
     def test_classify_maintenance(self):
-        assert self.interpreter.classify("upgrade all dependencies to latest versions") == GoalCategory.MAINTENANCE
+        assert (
+            self.interpreter.classify("upgrade all dependencies to latest versions")
+            == GoalCategory.MAINTENANCE
+        )
 
     def test_classify_empty_raises(self):
         with pytest.raises(ValueError):
@@ -318,8 +345,15 @@ class TestGoalInterpreter:
     def test_to_dict_keys(self):
         result = self.interpreter.interpret("fix the crash")
         d = result.to_dict()
-        for key in ("goal", "category", "complexity", "required_agents",
-                    "estimated_duration_min", "keywords_matched", "complexity_score"):
+        for key in (
+            "goal",
+            "category",
+            "complexity",
+            "required_agents",
+            "estimated_duration_min",
+            "keywords_matched",
+            "complexity_score",
+        ):
             assert key in d
 
     @pytest.mark.anyio
@@ -334,8 +368,8 @@ class TestGoalInterpreter:
 # EngineeringSession & StageRecord
 # ═══════════════════════════════════════════════════════════════════════════════
 
-class TestEngineeringSession:
 
+class TestEngineeringSession:
     def test_defaults(self):
         s = EngineeringSession(goal="fix bug")
         assert s.goal == "fix bug"
@@ -411,14 +445,23 @@ class TestEngineeringSession:
     def test_to_dict_keys(self):
         s = EngineeringSession(goal="fix bug")
         d = s.to_dict()
-        for key in ("session_id", "goal", "status", "stages", "workers",
-                    "completed_tasks", "failed_tasks", "retries",
-                    "files_modified", "created_at", "wall_duration_ms"):
+        for key in (
+            "session_id",
+            "goal",
+            "status",
+            "stages",
+            "workers",
+            "completed_tasks",
+            "failed_tasks",
+            "retries",
+            "files_modified",
+            "created_at",
+            "wall_duration_ms",
+        ):
             assert key in d
 
 
 class TestStageRecord:
-
     def test_finish_sets_fields(self):
         r = StageRecord(stage=EngineeringStage.VALIDATION)
         r.finish(success=True, summary="ok")
@@ -437,8 +480,15 @@ class TestStageRecord:
         r = StageRecord(stage=EngineeringStage.PLANNING)
         r.finish(success=True, summary="done")
         d = r.to_dict()
-        for key in ("stage", "started_at", "completed_at", "duration_ms",
-                    "success", "summary", "error"):
+        for key in (
+            "stage",
+            "started_at",
+            "completed_at",
+            "duration_ms",
+            "success",
+            "summary",
+            "error",
+        ):
             assert key in d
 
 
@@ -446,8 +496,8 @@ class TestStageRecord:
 # ExecutionSupervisor
 # ═══════════════════════════════════════════════════════════════════════════════
 
-class TestExecutionSupervisor:
 
+class TestExecutionSupervisor:
     def setup_method(self):
         self.sid = str(uuid.uuid4())
         self.supervisor = ExecutionSupervisor(self.sid, max_retries=1)
@@ -491,7 +541,7 @@ class TestExecutionSupervisor:
         self.supervisor.fail_task(wp.worker_id, error="first")
         # restart for second attempt
         wp.status = WorkerStatus.RUNNING
-        wp.started_at = datetime.now(timezone.utc)
+        wp.started_at = datetime.now(UTC)
         will_retry = self.supervisor.fail_task(wp.worker_id, error="second")
         assert will_retry is False
         assert wp.status == WorkerStatus.FAILED
@@ -546,7 +596,6 @@ class TestExecutionSupervisor:
 
 
 class TestSupervisorState:
-
     def test_is_successful_true(self):
         state = SupervisorState(
             session_id="s1",
@@ -574,8 +623,8 @@ class TestSupervisorState:
 # ValidationEngine
 # ═══════════════════════════════════════════════════════════════════════════════
 
-class TestValidationEngine:
 
+class TestValidationEngine:
     @pytest.mark.anyio
     async def test_validate_returns_result(self):
         ve = ValidationEngine()
@@ -663,16 +712,18 @@ class TestValidationEngine:
     @pytest.mark.anyio
     async def test_regression_passed(self):
         ve = ValidationEngine()
-        result = await ve.validate("s1", files_modified=[],
-                                   pre_health_score=70.0, post_health_score=75.0)
+        result = await ve.validate(
+            "s1", files_modified=[], pre_health_score=70.0, post_health_score=75.0
+        )
         reg = next(c for c in result.checks if c.name == "REGRESSION")
         assert reg.status == CheckStatus.PASSED
 
     @pytest.mark.anyio
     async def test_regression_failed(self):
         ve = ValidationEngine()
-        result = await ve.validate("s1", files_modified=[],
-                                   pre_health_score=80.0, post_health_score=70.0)
+        result = await ve.validate(
+            "s1", files_modified=[], pre_health_score=80.0, post_health_score=70.0
+        )
         reg = next(c for c in result.checks if c.name == "REGRESSION")
         assert reg.status == CheckStatus.FAILED
         assert result.is_passing is False
@@ -680,8 +731,9 @@ class TestValidationEngine:
     @pytest.mark.anyio
     async def test_regression_warning(self):
         ve = ValidationEngine()
-        result = await ve.validate("s1", files_modified=[],
-                                   pre_health_score=80.0, post_health_score=77.0)
+        result = await ve.validate(
+            "s1", files_modified=[], pre_health_score=80.0, post_health_score=77.0
+        )
         reg = next(c for c in result.checks if c.name == "REGRESSION")
         assert reg.status == CheckStatus.WARNING
 
@@ -704,7 +756,9 @@ class TestValidationEngine:
         f = tmp_path / "file.py"
         f.write_text("x = 1\n")
         ve = ValidationEngine()
-        result = await ve.validate("s1", files_modified=[str(f)], goal_category="FEATURE")
+        result = await ve.validate(
+            "s1", files_modified=[str(f)], goal_category="FEATURE"
+        )
         hc = next(c for c in result.checks if c.name == "HEALTH_CHECK")
         assert hc.status == CheckStatus.PASSED
 
@@ -713,9 +767,19 @@ class TestValidationEngine:
         ve = ValidationEngine()
         result = await ve.validate("s1", files_modified=[])
         d = result.to_dict()
-        for key in ("session_id", "is_passing", "total_checks", "passed_checks",
-                    "failed_checks", "warning_checks", "skipped_checks",
-                    "test_count", "summary", "checks", "validated_at"):
+        for key in (
+            "session_id",
+            "is_passing",
+            "total_checks",
+            "passed_checks",
+            "failed_checks",
+            "warning_checks",
+            "skipped_checks",
+            "test_count",
+            "summary",
+            "checks",
+            "validated_at",
+        ):
             assert key in d
 
 
@@ -723,14 +787,14 @@ class TestValidationEngine:
 # EngineeringReporter
 # ═══════════════════════════════════════════════════════════════════════════════
 
-class TestEngineeringReporter:
 
+class TestEngineeringReporter:
     def _make_completed_session(self, *, failed_tasks: int = 0) -> EngineeringSession:
         interpreter = GoalInterpreter()
         s = EngineeringSession(goal="Fix login bug")
         s.status = EngineeringStatus.COMPLETED
-        s.started_at = datetime.now(timezone.utc)
-        s.completed_at = datetime.now(timezone.utc)
+        s.started_at = datetime.now(UTC)
+        s.completed_at = datetime.now(UTC)
         s.wall_duration_ms = 1234.0
         s.interpretation = interpreter.interpret("fix the login crash bug")
         s.completed_tasks = ["t1", "t2"]
@@ -800,7 +864,12 @@ class TestEngineeringReporter:
         s = self._make_completed_session()
         ve = ValidationEngine()
         # inject a failing validation result
-        from app.engineering.validation_engine import ValidationResult, CheckStatus, ValidationSeverity
+        from app.engineering.validation_engine import (
+            CheckStatus,
+            ValidationResult,
+            ValidationSeverity,
+        )
+
         vr = ValidationResult(session_id=s.session_id, is_passing=False)
         check = ValidationCheck(
             name="REGRESSION",
@@ -841,10 +910,22 @@ class TestEngineeringReporter:
         reporter = EngineeringReporter()
         report = reporter.generate(self._make_completed_session())
         d = report.to_dict()
-        for key in ("session_id", "goal", "final_status", "execution_summary",
-                    "plan_steps", "workers_used", "files_modified",
-                    "validation_summary", "warnings", "risks", "recommendations",
-                    "timeline", "wall_duration_ms", "generated_at"):
+        for key in (
+            "session_id",
+            "goal",
+            "final_status",
+            "execution_summary",
+            "plan_steps",
+            "workers_used",
+            "files_modified",
+            "validation_summary",
+            "warnings",
+            "risks",
+            "recommendations",
+            "timeline",
+            "wall_duration_ms",
+            "generated_at",
+        ):
             assert key in d
 
 
@@ -852,12 +933,12 @@ class TestEngineeringReporter:
 # EngineeringManager
 # ═══════════════════════════════════════════════════════════════════════════════
 
-class TestEngineeringManager:
 
+class TestEngineeringManager:
     def _make_manager(self, *, memory: bool = True) -> EngineeringManager:
         planner = _make_mock_planner()
-        collab  = _make_mock_collab_manager()
-        mm      = _make_mock_memory() if memory else None
+        collab = _make_mock_collab_manager()
+        mm = _make_mock_memory() if memory else None
         return EngineeringManager(
             task_planner=planner,
             collaboration_manager=collab,
@@ -901,7 +982,7 @@ class TestEngineeringManager:
     async def test_start_memory_persistence_called(self):
         mm = _make_mock_memory()
         planner = _make_mock_planner()
-        collab  = _make_mock_collab_manager()
+        collab = _make_mock_collab_manager()
         mgr = EngineeringManager(
             task_planner=planner,
             collaboration_manager=collab,
@@ -947,7 +1028,7 @@ class TestEngineeringManager:
     async def test_memory_stores_strategy_on_passed(self):
         mm = _make_mock_memory()
         planner = _make_mock_planner()
-        collab  = _make_mock_collab_manager()
+        collab = _make_mock_collab_manager()
         mgr = EngineeringManager(
             task_planner=planner,
             collaboration_manager=collab,
@@ -967,9 +1048,13 @@ class TestEngineeringManager:
 # API endpoints
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def _mock_engineering_manager() -> MagicMock:
     """Build a mock EngineeringManager with one pre-populated session."""
-    from app.engineering.engineering_session import EngineeringSession, EngineeringStatus
+    from app.engineering.engineering_session import (
+        EngineeringSession,
+        EngineeringStatus,
+    )
     from app.engineering.goal_interpreter import GoalInterpreter
 
     session = EngineeringSession(
@@ -977,20 +1062,23 @@ def _mock_engineering_manager() -> MagicMock:
         goal="Fix login crash",
         status=EngineeringStatus.COMPLETED,
     )
-    session.started_at  = datetime.now(timezone.utc)
-    session.completed_at = datetime.now(timezone.utc)
+    session.started_at = datetime.now(UTC)
+    session.completed_at = datetime.now(UTC)
     session.wall_duration_ms = 500.0
     session.interpretation = GoalInterpreter().interpret("fix the login crash bug")
     session.add_timeline_event("stage_started", stage="GOAL_INTERPRETATION")
 
     # Add a completed report
     from app.engineering.engineering_reporter import EngineeringReporter
+
     session.report = EngineeringReporter().generate(session)
 
     mgr = MagicMock()
-    mgr.get_session  = MagicMock(side_effect=lambda sid: session if sid == "sess-001" else None)
+    mgr.get_session = MagicMock(
+        side_effect=lambda sid: session if sid == "sess-001" else None
+    )
     mgr.list_sessions = MagicMock(return_value=[session])
-    mgr._sessions    = {"sess-001": session}
+    mgr._sessions = {"sess-001": session}
     mgr._run_session = AsyncMock(return_value=None)
     return mgr
 
@@ -1002,24 +1090,25 @@ def mock_kernel_engineering(monkeypatch):
     fake_kernel = MagicMock()
     fake_kernel.is_initialized = True
     fake_kernel.engineering_manager = mgr
-    monkeypatch.setattr("app.api.v1.engineering._get_engineering_manager",
-                        lambda: mgr)
+    monkeypatch.setattr("app.api.v1.engineering._get_engineering_manager", lambda: mgr)
     return mgr
 
 
 @pytest.fixture
 def kernel_not_init(monkeypatch):
-    from fastapi import HTTPException, status as http_status
+    from fastapi import HTTPException
+    from fastapi import status as http_status
+
     def _raise():
         raise HTTPException(
             status_code=http_status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Kernel not yet initialized.",
         )
+
     monkeypatch.setattr("app.api.v1.engineering._get_engineering_manager", _raise)
 
 
 class TestEngineeringAPI:
-
     @pytest.mark.anyio
     async def test_start_returns_202(self, mock_kernel_engineering):
         async with AsyncClient(
@@ -1096,7 +1185,11 @@ class TestEngineeringAPI:
 
     @pytest.mark.anyio
     async def test_report_returns_409_when_running(self, monkeypatch):
-        from app.engineering.engineering_session import EngineeringSession, EngineeringStatus
+        from app.engineering.engineering_session import (
+            EngineeringSession,
+            EngineeringStatus,
+        )
+
         session = EngineeringSession(goal="running", status=EngineeringStatus.EXECUTING)
         session.session_id = "sess-running"
 
@@ -1104,8 +1197,9 @@ class TestEngineeringAPI:
         mgr.get_session = MagicMock(return_value=session)
         mgr._sessions = {"sess-running": session}
         mgr._run_session = AsyncMock(return_value=None)
-        monkeypatch.setattr("app.api.v1.engineering._get_engineering_manager",
-                            lambda: mgr)
+        monkeypatch.setattr(
+            "app.api.v1.engineering._get_engineering_manager", lambda: mgr
+        )
 
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
@@ -1129,11 +1223,12 @@ class TestEngineeringAPI:
 # Planner integration
 # ═══════════════════════════════════════════════════════════════════════════════
 
-class TestPlannerIntegration:
 
+class TestPlannerIntegration:
     def test_bug_category_maps_to_software_development_keywords(self):
         """GoalInterpreter BUG goals use words the TaskPlanner classifies correctly."""
         from app.employees.planner import TaskPlanner
+
         planner = TaskPlanner()
         # A BUG goal should fall into software_development for the planner
         category = planner.classify("fix the login crash bug")
@@ -1141,6 +1236,7 @@ class TestPlannerIntegration:
 
     def test_feature_category_maps_to_planner_software_development(self):
         from app.employees.planner import TaskPlanner
+
         planner = TaskPlanner()
         category = planner.classify("implement JWT refresh token endpoint")
         assert category == "software_development"
@@ -1158,7 +1254,8 @@ class TestPlannerIntegration:
             plan.id = "plan-1"
             plan.category = "software_development"
             t = MagicMock()
-            t.id = "t1"; t.title = "Task"
+            t.id = "t1"
+            t.title = "Task"
             plan.tasks = [t]
             return plan
 
@@ -1174,20 +1271,22 @@ class TestPlannerIntegration:
 
         assert len(received_goals) == 1
         assert received_goals[0].startswith("[")
-        assert "BUG" in received_goals[0] or "fix the login crash bug" in received_goals[0]
+        assert (
+            "BUG" in received_goals[0] or "fix the login crash bug" in received_goals[0]
+        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Memory integration
 # ═══════════════════════════════════════════════════════════════════════════════
 
-class TestMemoryIntegration:
 
+class TestMemoryIntegration:
     @pytest.mark.anyio
     async def test_persist_stores_session_key(self):
         mm = _make_mock_memory()
         planner = _make_mock_planner()
-        collab  = _make_mock_collab_manager()
+        collab = _make_mock_collab_manager()
         mgr = EngineeringManager(
             task_planner=planner,
             collaboration_manager=collab,
@@ -1204,7 +1303,7 @@ class TestMemoryIntegration:
     async def test_persist_uses_engineering_namespace(self):
         mm = _make_mock_memory()
         planner = _make_mock_planner()
-        collab  = _make_mock_collab_manager()
+        collab = _make_mock_collab_manager()
         mgr = EngineeringManager(
             task_planner=planner,
             collaboration_manager=collab,
@@ -1219,7 +1318,7 @@ class TestMemoryIntegration:
     async def test_memory_stores_strategy_on_passed_session(self):
         mm = _make_mock_memory()
         planner = _make_mock_planner()
-        collab  = _make_mock_collab_manager()
+        collab = _make_mock_collab_manager()
         mgr = EngineeringManager(
             task_planner=planner,
             collaboration_manager=collab,
@@ -1238,7 +1337,7 @@ class TestMemoryIntegration:
     async def test_memory_search_called_with_goal(self):
         mm = _make_mock_memory()
         planner = _make_mock_planner()
-        collab  = _make_mock_collab_manager()
+        collab = _make_mock_collab_manager()
         mgr = EngineeringManager(
             task_planner=planner,
             collaboration_manager=collab,
@@ -1247,27 +1346,25 @@ class TestMemoryIntegration:
         await mgr.start("refactor payment module")
         mm.search.assert_called_once()
         call_args = mm.search.call_args
-        assert "refactor" in call_args.args[0].lower() or "payment" in call_args.args[0].lower()
+        assert (
+            "refactor" in call_args.args[0].lower()
+            or "payment" in call_args.args[0].lower()
+        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Regression — existing imports and isolation
 # ═══════════════════════════════════════════════════════════════════════════════
 
-class TestRegression:
 
+class TestRegression:
     def test_engineering_module_imports(self):
         from app.engineering import (
             EngineeringManager,
             EngineeringSession,
-            EngineeringStatus,
             GoalInterpreter,
-            GoalCategory,
-            ComplexityLevel,
-            ExecutionSupervisor,
-            ValidationEngine,
-            EngineeringReporter,
         )
+
         assert EngineeringManager is not None
         assert EngineeringSession is not None
         assert GoalInterpreter is not None
@@ -1275,6 +1372,7 @@ class TestRegression:
     def test_engineering_does_not_import_cycle(self):
         """Importing engineering should not cause circular import errors."""
         import importlib
+
         mod = importlib.import_module("app.engineering")
         assert hasattr(mod, "EngineeringManager")
 
@@ -1323,6 +1421,7 @@ class TestRegression:
     async def test_task_planner_plan_sync_unaffected(self):
         """TaskPlanner.plan() still works without any engineering module interference."""
         from app.employees.planner import TaskPlanner
+
         planner = TaskPlanner()
         plan = planner.plan("Build a SaaS landing page")
         assert plan.total_tasks > 0

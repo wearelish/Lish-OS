@@ -18,10 +18,9 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum, auto
 from typing import Any
-
 
 # ── Enums ─────────────────────────────────────────────────────────────────────
 
@@ -59,9 +58,7 @@ class ConversationMessage:
 
     role: MessageRole
     content: str
-    created_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, str]:
@@ -69,17 +66,17 @@ class ConversationMessage:
         return {"role": self.role.value, "content": self.content}
 
     @classmethod
-    def system(cls, content: str, **metadata: Any) -> "ConversationMessage":
+    def system(cls, content: str, **metadata: Any) -> ConversationMessage:
         """Convenience constructor for system messages."""
         return cls(role=MessageRole.SYSTEM, content=content, metadata=metadata)
 
     @classmethod
-    def user(cls, content: str, **metadata: Any) -> "ConversationMessage":
+    def user(cls, content: str, **metadata: Any) -> ConversationMessage:
         """Convenience constructor for user messages."""
         return cls(role=MessageRole.USER, content=content, metadata=metadata)
 
     @classmethod
-    def assistant(cls, content: str, **metadata: Any) -> "ConversationMessage":
+    def assistant(cls, content: str, **metadata: Any) -> ConversationMessage:
         """Convenience constructor for assistant messages."""
         return cls(role=MessageRole.ASSISTANT, content=content, metadata=metadata)
 
@@ -109,9 +106,7 @@ class ConversationContext:
     messages: list[ConversationMessage] = field(default_factory=list)
     max_history: int = 40
     metadata: dict[str, Any] = field(default_factory=dict)
-    created_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def add_user_message(self, content: str, **metadata: Any) -> None:
         """Append a user message and evict oldest if over limit."""
@@ -243,7 +238,7 @@ class ConversationResponse:
         error: str,
         status: ConversationStatus = ConversationStatus.ERROR,
         **metadata: Any,
-    ) -> "ConversationResponse":
+    ) -> ConversationResponse:
         """Create an error response."""
         return cls(
             session_id=session_id,

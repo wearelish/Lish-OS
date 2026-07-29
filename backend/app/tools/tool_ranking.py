@@ -33,7 +33,6 @@ from typing import Any
 
 from app.tools.tool_capability import ToolCapability, cost_score, speed_score
 
-
 # ── RankedCandidate ───────────────────────────────────────────────────────────
 
 
@@ -73,7 +72,9 @@ class RankedCandidate:
             "matched_keywords": self.matched_keywords,
             "matched_capabilities": self.matched_capabilities,
             "reason": self.reason,
-            "score_breakdown": {k: round(v, 4) for k, v in self.score_breakdown.items()},
+            "score_breakdown": {
+                k: round(v, 4) for k, v in self.score_breakdown.items()
+            },
             "capability": self.capability.to_dict(),
         }
 
@@ -200,7 +201,9 @@ class ToolRanking:
         return re.findall(r"[a-z0-9]+", text.lower())
 
     @staticmethod
-    def _keyword_score(task_terms: list[str], cap: ToolCapability) -> tuple[float, list[str]]:
+    def _keyword_score(
+        task_terms: list[str], cap: ToolCapability
+    ) -> tuple[float, list[str]]:
         """Compute keyword overlap score.
 
         Returns the fraction of unique task terms that match at least one
@@ -294,9 +297,7 @@ class ToolRanking:
         max_possible = cap.confidence_weight  # raw max is 1.0
         confidence = min(final / max_possible, 1.0) if max_possible > 0 else 0.0
 
-        reason = self._build_reason(
-            cap, matched_kw, matched_caps, kw_score, cap_score
-        )
+        reason = self._build_reason(cap, matched_kw, matched_caps, kw_score, cap_score)
 
         return RankedCandidate(
             tool_name=cap.name,

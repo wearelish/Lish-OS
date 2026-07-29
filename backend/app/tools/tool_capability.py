@@ -36,32 +36,31 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-
 # ── Enums ─────────────────────────────────────────────────────────────────────
 
 
 class InputType(str, Enum):
     """Categories of input a tool can accept."""
 
-    TEXT = "text"                    # Natural-language instruction or query
-    PARAMETERS = "parameters"        # Structured key-value parameters
-    CODE = "code"                    # Source code string
-    FILE_PATH = "file_path"          # Filesystem path
-    URL = "url"                      # HTTP/HTTPS URL
-    BINARY = "binary"                # Raw binary data
-    ANY = "any"                      # Accepts any input type
+    TEXT = "text"  # Natural-language instruction or query
+    PARAMETERS = "parameters"  # Structured key-value parameters
+    CODE = "code"  # Source code string
+    FILE_PATH = "file_path"  # Filesystem path
+    URL = "url"  # HTTP/HTTPS URL
+    BINARY = "binary"  # Raw binary data
+    ANY = "any"  # Accepts any input type
 
 
 class OutputType(str, Enum):
     """Categories of output a tool can produce."""
 
-    TEXT = "text"                    # Plain text or markdown
-    STRUCTURED = "structured"        # JSON / dict payload
-    CODE = "code"                    # Source code output
-    FILE = "file"                    # Produces or modifies a file
-    BOOLEAN = "boolean"              # True/False flag
-    STREAM = "stream"                # Progressive/streaming output
-    ANY = "any"                      # Can produce any output type
+    TEXT = "text"  # Plain text or markdown
+    STRUCTURED = "structured"  # JSON / dict payload
+    CODE = "code"  # Source code output
+    FILE = "file"  # Produces or modifies a file
+    BOOLEAN = "boolean"  # True/False flag
+    STREAM = "stream"  # Progressive/streaming output
+    ANY = "any"  # Can produce any output type
 
 
 class EstimatedCost(str, Enum):
@@ -70,10 +69,10 @@ class EstimatedCost(str, Enum):
     Used to prefer cheaper tools when multiple candidates score equally.
     """
 
-    NEGLIGIBLE = "negligible"   # In-memory only, no I/O
-    LOW = "low"                 # Light I/O (file read, small computation)
-    MEDIUM = "medium"           # Network call or moderate computation
-    HIGH = "high"               # Heavy computation or external API
+    NEGLIGIBLE = "negligible"  # In-memory only, no I/O
+    LOW = "low"  # Light I/O (file read, small computation)
+    MEDIUM = "medium"  # Network call or moderate computation
+    HIGH = "high"  # Heavy computation or external API
     UNKNOWN = "unknown"
 
 
@@ -83,10 +82,10 @@ class EstimatedSpeed(str, Enum):
     Used as a secondary sort key when ranking candidates.
     """
 
-    INSTANT = "instant"     # < 10 ms (pure in-memory)
-    FAST = "fast"           # 10 ms – 500 ms (local subprocess / file I/O)
-    MODERATE = "moderate"   # 500 ms – 5 s (light network)
-    SLOW = "slow"           # 5 s – 30 s (heavier network / LLM call)
+    INSTANT = "instant"  # < 10 ms (pure in-memory)
+    FAST = "fast"  # 10 ms – 500 ms (local subprocess / file I/O)
+    MODERATE = "moderate"  # 500 ms – 5 s (light network)
+    SLOW = "slow"  # 5 s – 30 s (heavier network / LLM call)
     UNKNOWN = "unknown"
 
 
@@ -94,18 +93,18 @@ class EstimatedSpeed(str, Enum):
 
 _COST_SCORE: dict[EstimatedCost, float] = {
     EstimatedCost.NEGLIGIBLE: 1.0,
-    EstimatedCost.LOW:        0.8,
-    EstimatedCost.MEDIUM:     0.5,
-    EstimatedCost.HIGH:       0.2,
-    EstimatedCost.UNKNOWN:    0.5,
+    EstimatedCost.LOW: 0.8,
+    EstimatedCost.MEDIUM: 0.5,
+    EstimatedCost.HIGH: 0.2,
+    EstimatedCost.UNKNOWN: 0.5,
 }
 
 _SPEED_SCORE: dict[EstimatedSpeed, float] = {
-    EstimatedSpeed.INSTANT:  1.0,
-    EstimatedSpeed.FAST:     0.8,
+    EstimatedSpeed.INSTANT: 1.0,
+    EstimatedSpeed.FAST: 0.8,
     EstimatedSpeed.MODERATE: 0.5,
-    EstimatedSpeed.SLOW:     0.2,
-    EstimatedSpeed.UNKNOWN:  0.5,
+    EstimatedSpeed.SLOW: 0.2,
+    EstimatedSpeed.UNKNOWN: 0.5,
 }
 
 

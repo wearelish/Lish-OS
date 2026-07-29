@@ -227,7 +227,4 @@ class ToolSelector:
         return permitted
 
     def __repr__(self) -> str:
-        return (
-            f"<ToolSelector min_score={self._min_score} "
-            f"ranking={self._ranking!r}>"
-        )
+        return f"<ToolSelector min_score={self._min_score} ranking={self._ranking!r}>"

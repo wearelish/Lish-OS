@@ -29,7 +29,7 @@ import asyncio
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Any
 
@@ -50,7 +50,7 @@ class CollaborationTaskStatus(Enum):
     """Lifecycle status of a single collaboration task."""
 
     PENDING = auto()
-    WAITING = auto()     # Waiting for dependencies
+    WAITING = auto()  # Waiting for dependencies
     RUNNING = auto()
     SUCCESS = auto()
     FAILED = auto()
@@ -126,7 +126,9 @@ class CollaborationTask:
             "output": self.output,
             "error": self.error,
             "started_at": self.started_at.isoformat() if self.started_at else None,
-            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "completed_at": self.completed_at.isoformat()
+            if self.completed_at
+            else None,
             "duration_ms": self.duration_ms,
             "metadata": self.metadata,
         }
@@ -221,7 +223,9 @@ class CoordinationResult:
             "wall_duration_ms": round(self.wall_duration_ms, 1),
             "is_successful": self.is_successful,
             "started_at": self.started_at.isoformat(),
-            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "completed_at": self.completed_at.isoformat()
+            if self.completed_at
+            else None,
             "tasks": [t.to_dict() for t in self.tasks],
         }
 
@@ -246,7 +250,7 @@ class TaskCoordinator:
     def __init__(
         self,
         collaboration_id: str,
-        employee_manager: "EmployeeManager",
+        employee_manager: EmployeeManager,
         workspace: SharedWorkspace,
         session_id: str | None = None,
         max_retries: int = 1,
@@ -262,9 +266,7 @@ class TaskCoordinator:
 
     # ── Public API ────────────────────────────────────────────────────────────
 
-    async def coordinate(
-        self, tasks: list[CollaborationTask]
-    ) -> CoordinationResult:
+    async def coordinate(self, tasks: list[CollaborationTask]) -> CoordinationResult:
         """Execute all tasks in dependency-aware parallel waves.
 
         Args:
@@ -273,20 +275,23 @@ class TaskCoordinator:
         Returns:
             A :class:`CoordinationResult` with per-task outcomes.
         """
-        started_at = datetime.now(timezone.utc)
+        started_at = datetime.now(UTC)
         wall_start = time.monotonic()
 
-        self._emit_event("coordination_started", {
-            "collaboration_id": self._collab_id,
-            "total_tasks": len(tasks),
-        })
+        self._emit_event(
+            "coordination_started",
+            {
+                "collaboration_id": self._collab_id,
+                "total_tasks": len(tasks),
+            },
+        )
 
         if not tasks:
             return CoordinationResult(
                 collaboration_id=self._collab_id,
                 tasks=[],
                 started_at=started_at,
-                completed_at=datetime.now(timezone.utc),
+                completed_at=datetime.now(UTC),
                 wall_duration_ms=0.0,
             )
 
@@ -307,7 +312,7 @@ class TaskCoordinator:
                 collaboration_id=self._collab_id,
                 tasks=tasks,
                 started_at=started_at,
-                completed_at=datetime.now(timezone.utc),
+                completed_at=datetime.now(UTC),
                 wall_duration_ms=(time.monotonic() - wall_start) * 1000,
             )
 
@@ -319,11 +324,14 @@ class TaskCoordinator:
             if not wave_tasks:
                 continue
 
-            self._emit_event("wave_started", {
-                "wave_index": wave.wave_index,
-                "task_ids": wave.task_ids,
-                "parallel": len(wave_tasks) > 1,
-            })
+            self._emit_event(
+                "wave_started",
+                {
+                    "wave_index": wave.wave_index,
+                    "task_ids": wave.task_ids,
+                    "parallel": len(wave_tasks) > 1,
+                },
+            )
 
             # Mark as WAITING if dependencies aren't met, RUNNING otherwise
             for task in wave_tasks:
@@ -334,10 +342,12 @@ class TaskCoordinator:
                     else CollaborationTaskStatus.SKIPPED
                 )
 
-            runnable = [t for t in wave_tasks
-                        if t.status == CollaborationTaskStatus.RUNNING]
-            skipped = [t for t in wave_tasks
-                       if t.status == CollaborationTaskStatus.SKIPPED]
+            runnable = [
+                t for t in wave_tasks if t.status == CollaborationTaskStatus.RUNNING
+            ]
+            skipped = [
+                t for t in wave_tasks if t.status == CollaborationTaskStatus.SKIPPED
+            ]
 
             for task in skipped:
                 completed_ids.add(task.id)
@@ -351,23 +361,28 @@ class TaskCoordinator:
                     if isinstance(result, Exception):
                         task.status = CollaborationTaskStatus.FAILED
                         task.error = str(result)
-                        task.completed_at = datetime.now(timezone.utc)
+                        task.completed_at = datetime.now(UTC)
                     completed_ids.add(task.id)
 
-            self._emit_event("wave_completed", {
-                "wave_index": wave.wave_index,
-                "successful": sum(
-                    1 for t in wave_tasks
-                    if t.status == CollaborationTaskStatus.SUCCESS
-                ),
-                "failed": sum(
-                    1 for t in wave_tasks
-                    if t.status == CollaborationTaskStatus.FAILED
-                ),
-            })
+            self._emit_event(
+                "wave_completed",
+                {
+                    "wave_index": wave.wave_index,
+                    "successful": sum(
+                        1
+                        for t in wave_tasks
+                        if t.status == CollaborationTaskStatus.SUCCESS
+                    ),
+                    "failed": sum(
+                        1
+                        for t in wave_tasks
+                        if t.status == CollaborationTaskStatus.FAILED
+                    ),
+                },
+            )
 
         wall_duration_ms = (time.monotonic() - wall_start) * 1000
-        completed_at = datetime.now(timezone.utc)
+        completed_at = datetime.now(UTC)
 
         result = CoordinationResult(
             collaboration_id=self._collab_id,
@@ -377,13 +392,16 @@ class TaskCoordinator:
             wall_duration_ms=wall_duration_ms,
         )
 
-        self._emit_event("coordination_completed", {
-            "collaboration_id": self._collab_id,
-            "successful": result.successful,
-            "failed": result.failed,
-            "skipped": result.skipped,
-            "wall_duration_ms": round(wall_duration_ms, 1),
-        })
+        self._emit_event(
+            "coordination_completed",
+            {
+                "collaboration_id": self._collab_id,
+                "successful": result.successful,
+                "failed": result.failed,
+                "skipped": result.skipped,
+                "wall_duration_ms": round(wall_duration_ms, 1),
+            },
+        )
 
         logger.info(
             "coordination complete",
@@ -407,14 +425,12 @@ class TaskCoordinator:
 
     async def _run_one(self, task: CollaborationTask) -> None:
         """Execute a single CollaborationTask via EmployeeManager."""
-        task.started_at = datetime.now(timezone.utc)
+        task.started_at = datetime.now(UTC)
         task_start = time.monotonic()
 
         # Claim any requested resources
         for resource in task.claimed_resources:
-            await self._workspace.claim_resource(
-                resource, task.id
-            )
+            await self._workspace.claim_resource(resource, task.id)
 
         # Register worker info
         worker_info = WorkerInfo(
@@ -435,11 +451,14 @@ class TaskCoordinator:
             pct_done=0.0,
         )
 
-        self._emit_event("task_started", {
-            "task_id": task.id,
-            "title": task.title,
-            "employee_type": task.employee_type,
-        })
+        self._emit_event(
+            "task_started",
+            {
+                "task_id": task.id,
+                "title": task.title,
+                "employee_type": task.employee_type,
+            },
+        )
 
         employee = None
         last_error: str = ""
@@ -504,7 +523,7 @@ class TaskCoordinator:
             task.status = CollaborationTaskStatus.FAILED
             task.error = last_error or "Task failed after all attempts"
 
-        task.completed_at = datetime.now(timezone.utc)
+        task.completed_at = datetime.now(UTC)
         task.duration_ms = (time.monotonic() - task_start) * 1000
 
         # Release claimed resources
@@ -537,13 +556,16 @@ class TaskCoordinator:
 
         worker_info.status = "DONE"
 
-        self._emit_event("task_completed", {
-            "task_id": task.id,
-            "title": task.title,
-            "employee_type": task.employee_type,
-            "status": task.status.name,
-            "duration_ms": round(task.duration_ms, 1),
-        })
+        self._emit_event(
+            "task_completed",
+            {
+                "task_id": task.id,
+                "title": task.title,
+                "employee_type": task.employee_type,
+                "status": task.status.name,
+                "duration_ms": round(task.duration_ms, 1),
+            },
+        )
 
         logger.info(
             "collaboration task done",
@@ -558,9 +580,7 @@ class TaskCoordinator:
         if not entries:
             return ""
         # Only include entries from tasks this task depends on
-        relevant_keys = set(task.dependencies) | {
-            dep for dep in task.dependencies
-        }
+        relevant_keys = set(task.dependencies) | {dep for dep in task.dependencies}
         # Also include all entries if dependencies are by workspace key
         lines: list[str] = []
         for key, entry in entries.items():
@@ -572,17 +592,17 @@ class TaskCoordinator:
                     if hasattr(entry, "worker_type")
                     else meta.get("worker_type", "teammate")
                 )
-                content = (
-                    entry.content if hasattr(entry, "content") else str(entry)
-                )
+                content = entry.content if hasattr(entry, "content") else str(entry)
                 lines.append(f"[{worker_type.capitalize()}] {content[:500]}")
 
         return "\n\n".join(lines)
 
     def _emit_event(self, event_type: str, data: dict[str, Any]) -> None:
         """Append a timestamped event to the timeline."""
-        self._timeline.append({
-            "event": event_type,
-            "occurred_at": datetime.now(timezone.utc).isoformat(),
-            "data": data,
-        })
+        self._timeline.append(
+            {
+                "event": event_type,
+                "occurred_at": datetime.now(UTC).isoformat(),
+                "data": data,
+            }
+        )

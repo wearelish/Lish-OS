@@ -36,7 +36,7 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from app.core.logging import get_logger
@@ -84,9 +84,7 @@ class WorkflowResult:
     tool_usage: dict[str, int]
     error_summary: str | None
     metadata: dict[str, Any] = field(default_factory=dict)
-    executed_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    executed_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable representation."""
@@ -132,7 +130,7 @@ class WorkflowExecutor:
 
     def __init__(
         self,
-        tool_manager: "ToolManager | None" = None,
+        tool_manager: ToolManager | None = None,
         employee_type: str | None = None,
     ) -> None:
         self._manager = tool_manager
@@ -143,7 +141,7 @@ class WorkflowExecutor:
 
     # ── Dependency injection ──────────────────────────────────────────────────
 
-    def set_tool_manager(self, manager: "ToolManager") -> None:
+    def set_tool_manager(self, manager: ToolManager) -> None:
         """Inject or replace the ToolManager.
 
         Args:
@@ -364,9 +362,7 @@ class WorkflowExecutor:
         """Convert the mutated plan into a structured WorkflowResult."""
         failed = [s for s in plan.steps if s.status == StepStatus.FAILED]
         error_parts = [
-            f"[{s.tool_name}] {s.error or 'Unknown error.'}"
-            for s in failed
-            if s.error
+            f"[{s.tool_name}] {s.error or 'Unknown error.'}" for s in failed if s.error
         ]
         return WorkflowResult(
             plan_id=plan.plan_id,

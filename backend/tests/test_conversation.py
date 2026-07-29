@@ -58,7 +58,6 @@ from app.prompts.renderer import PromptRenderer, PromptValidationError
 from app.prompts.template_loader import TemplateLoader
 from app.runtime.runtime import ChatResponse, Message
 
-
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
 # ─────────────────────────────────────────────────────────────────────────────
@@ -68,9 +67,11 @@ def _make_runtime(reply: str = "Hello!", model: str = "llama3:8b") -> MagicMock:
     """Return a mock RuntimeManager whose chat() resolves to a ChatResponse."""
     runtime = MagicMock()
     runtime.default_runtime_name = "ollama"
-    runtime.get_runtime = MagicMock(return_value=MagicMock(
-        list_models=AsyncMock(return_value=["llama3:8b", "mistral:7b"]),
-    ))
+    runtime.get_runtime = MagicMock(
+        return_value=MagicMock(
+            list_models=AsyncMock(return_value=["llama3:8b", "mistral:7b"]),
+        )
+    )
     runtime.chat = AsyncMock(
         return_value=ChatResponse(
             model=model,
@@ -166,9 +167,9 @@ def test_render_raises_on_missing_required_var() -> None:
 
 def test_estimate_tokens_heuristic() -> None:
     r = PromptRenderer()
-    assert r.estimate_tokens("hello") == 1         # 5 chars → 1 token
-    assert r.estimate_tokens("a" * 100) == 25      # 100 chars → 25 tokens
-    assert r.estimate_tokens("") == 1              # minimum 1
+    assert r.estimate_tokens("hello") == 1  # 5 chars → 1 token
+    assert r.estimate_tokens("a" * 100) == 25  # 100 chars → 25 tokens
+    assert r.estimate_tokens("") == 1  # minimum 1
 
 
 def test_render_string_direct() -> None:
@@ -378,15 +379,13 @@ async def test_service_chat_returns_error_after_all_retries() -> None:
 
 
 async def test_service_chat_returns_timeout_on_timeout() -> None:
-    import asyncio
 
     rt = _make_runtime()
-    rt.chat = AsyncMock(side_effect=asyncio.TimeoutError())
+    rt.chat = AsyncMock(side_effect=TimeoutError())
     svc = ConversationService(runtime_manager=rt)
 
     # Patch asyncio.wait_for to raise TimeoutError directly
-    with patch("app.conversation.service.asyncio.wait_for",
-               side_effect=asyncio.TimeoutError()):
+    with patch("app.conversation.service.asyncio.wait_for", side_effect=TimeoutError()):
         resp = await svc.chat(ConversationRequest(message="Hello", timeout=0.001))
 
     assert resp.status == ConversationStatus.TIMEOUT
@@ -531,9 +530,7 @@ async def test_api_chat_returns_200() -> None:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            response = await client.post(
-                "/api/v1/chat", json={"message": "Hello"}
-            )
+            response = await client.post("/api/v1/chat", json={"message": "Hello"})
 
     assert response.status_code == 200
     data = response.json()
@@ -563,9 +560,7 @@ async def test_api_chat_blank_message_returns_422() -> None:
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
-        response = await client.post(
-            "/api/v1/chat", json={"message": "   "}
-        )
+        response = await client.post("/api/v1/chat", json={"message": "   "})
 
     assert response.status_code == 422
 
@@ -579,15 +574,11 @@ async def test_api_chat_503_when_not_initialized() -> None:
     def raise_503() -> None:
         raise HTTPException(status_code=503, detail="not ready")
 
-    with patch(
-        "app.api.v1.chat._get_conversation_service", side_effect=raise_503
-    ):
+    with patch("app.api.v1.chat._get_conversation_service", side_effect=raise_503):
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            response = await client.post(
-                "/api/v1/chat", json={"message": "Hello"}
-            )
+            response = await client.post("/api/v1/chat", json={"message": "Hello"})
 
     assert response.status_code == 503
 

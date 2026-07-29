@@ -77,7 +77,6 @@ from app.tools.permissions import PermissionDeniedError, ToolPermission
 from app.tools.tool_manager import ToolManager
 from app.tools.tool_registry import ToolRegistry
 
-
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
 # ─────────────────────────────────────────────────────────────────────────────
@@ -132,6 +131,7 @@ class RequiredParamTool(BaseTool):
     tags = []
 
     from app.tools.base_tool import ToolParameter
+
     parameters = [ToolParameter(name="required_key", required=True)]
 
     async def run(self, input: ToolInput) -> ToolResult:
@@ -338,13 +338,17 @@ def test_tool_execution_result_not_found_factory() -> None:
 
 
 def test_tool_execution_result_to_dict_shape() -> None:
-    er = ToolExecutionResult.denied(
-        tool_name="echo", employee_type="ceo", reason="no"
-    )
+    er = ToolExecutionResult.denied(tool_name="echo", employee_type="ceo", reason="no")
     d = er.to_dict()
     for key in (
-        "tool_name", "employee_type", "success", "output",
-        "error", "execution_time_ms", "permission_denied", "metadata",
+        "tool_name",
+        "employee_type",
+        "success",
+        "output",
+        "error",
+        "execution_time_ms",
+        "permission_denied",
+        "metadata",
     ):
         assert key in d, f"Missing key: {key}"
 
@@ -383,6 +387,7 @@ def test_registry_add_empty_name_raises() -> None:
     class NoNameTool(BaseTool):
         name = ""
         description = ""
+
         async def run(self, input: ToolInput) -> ToolResult:
             return ToolResult.success_result(output="")
 
@@ -512,7 +517,9 @@ async def test_manager_execute_runtime_exception() -> None:
 
 async def test_execute_tool_success_returns_execution_result() -> None:
     mgr = _make_manager(EchoTool())
-    er = await mgr.execute_tool("echo", {"message": "hello"}, employee_type="researcher")
+    er = await mgr.execute_tool(
+        "echo", {"message": "hello"}, employee_type="researcher"
+    )
     assert isinstance(er, ToolExecutionResult)
     assert er.success is True
     assert "hello" in er.output

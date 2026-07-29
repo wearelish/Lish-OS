@@ -1,21 +1,26 @@
 """Comprehensive tests for Persistent Memory & Knowledge Engine."""
+
 from __future__ import annotations
+
 import uuid
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from app.knowledge.store import MemoryRecord, MemoryStore, MemoryType
+
+from app.api.v1.memory import override_engine
+from app.api.v1.memory import router as memory_router
+from app.knowledge.engine import KnowledgeEngine, MemoryAwarePlanner
 from app.knowledge.indexer import MemoryIndexer, _tokenise
+from app.knowledge.manager import KnowledgeMemoryManager
 from app.knowledge.ranker import MemoryRanker
 from app.knowledge.retriever import MemoryRetriever
-from app.knowledge.manager import KnowledgeMemoryManager
-from app.knowledge.engine import KnowledgeEngine, MemoryAwarePlanner
-from app.api.v1.memory import router as memory_router, override_engine
-
+from app.knowledge.store import MemoryRecord, MemoryStore, MemoryType
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def store():
@@ -29,7 +34,9 @@ def mgr():
 
 @pytest.fixture
 def engine():
-    return KnowledgeEngine(manager=KnowledgeMemoryManager(store=MemoryStore(":memory:")))
+    return KnowledgeEngine(
+        manager=KnowledgeMemoryManager(store=MemoryStore(":memory:"))
+    )
 
 
 @pytest.fixture
@@ -42,16 +49,20 @@ def client(engine):
 
 def _rec(**kwargs) -> MemoryRecord:
     defaults = dict(
-        title="Test memory", summary="A test summary about FastAPI",
+        title="Test memory",
+        summary="A test summary about FastAPI",
         content="Full content about FastAPI development",
-        type=MemoryType.KNOWLEDGE, importance_score=0.5,
-        tags=["test", "fastapi"], source="test",
+        type=MemoryType.KNOWLEDGE,
+        importance_score=0.5,
+        tags=["test", "fastapi"],
+        source="test",
     )
     defaults.update(kwargs)
     return MemoryRecord(**defaults)
 
 
 # ── MemoryStore tests ─────────────────────────────────────────────────────────
+
 
 def test_store_save_and_get():
     store = MemoryStore(":memory:")
@@ -61,6 +72,7 @@ def test_store_save_and_get():
     assert fetched is not None
     assert fetched.memory_id == rec.memory_id
     assert fetched.title == rec.title
+
 
 def test_store_get_unknown_returns_none():
     store = MemoryStore(":memory:")
@@ -148,6 +160,7 @@ def test_store_delete_obsolete():
 
 # ── MemoryIndexer tests ───────────────────────────────────────────────────────
 
+
 def test_tokenise_strips_stop_words():
     tokens = _tokenise("the and or but")
     assert "the" not in tokens
@@ -192,7 +205,9 @@ def test_indexer_rebuild():
 
 def test_indexer_relevant_scores_higher():
     idx = MemoryIndexer()
-    r1 = _rec(title="FastAPI REST API guide", summary="FastAPI REST API routes endpoints")
+    r1 = _rec(
+        title="FastAPI REST API guide", summary="FastAPI REST API routes endpoints"
+    )
     r2 = _rec(title="Django tutorial", summary="Django ORM models views")
     idx.rebuild([r1, r2])
     results = dict(idx.search("FastAPI REST API"))
@@ -201,6 +216,7 @@ def test_indexer_relevant_scores_higher():
 
 
 # ── MemoryRanker tests ────────────────────────────────────────────────────────
+
 
 def test_ranker_score_between_0_and_1():
     ranker = MemoryRanker()
@@ -219,14 +235,14 @@ def test_ranker_higher_importance_scores_higher():
 def test_ranker_older_scores_lower():
     ranker = MemoryRanker()
     old_rec = _rec()
-    old_rec.created_at = (datetime.now(timezone.utc) - timedelta(days=100)).isoformat()
+    old_rec.created_at = (datetime.now(UTC) - timedelta(days=100)).isoformat()
     new_rec = _rec()
     assert ranker.score_single(new_rec, 1.0) > ranker.score_single(old_rec, 1.0)
 
 
 def test_ranker_rank_sorts_descending():
     ranker = MemoryRanker()
-    candidates = [(_rec(importance_score=i/10), 1.0) for i in range(5)]
+    candidates = [(_rec(importance_score=i / 10), 1.0) for i in range(5)]
     ranked = ranker.rank(candidates)
     scores = [s for _, s in ranked]
     assert scores == sorted(scores, reverse=True)
@@ -237,6 +253,7 @@ def test_ranker_empty_returns_empty():
 
 
 # ── MemoryRetriever tests ─────────────────────────────────────────────────────
+
 
 def test_retriever_search_finds_relevant():
     store = MemoryStore(":memory:")
@@ -254,7 +271,8 @@ def test_retriever_search_repository_scoped():
     idx = MemoryIndexer()
     r1 = _rec(title="FastAPI repo1", repository_id="repo-1")
     r2 = _rec(title="FastAPI repo2", repository_id="repo-2")
-    store.save(r1); store.save(r2)
+    store.save(r1)
+    store.save(r2)
     idx.rebuild([r1, r2])
     retriever = MemoryRetriever(store=store, indexer=idx)
     results = retriever.search("FastAPI", repository_id="repo-1")
@@ -287,13 +305,15 @@ def test_retriever_important():
     idx = MemoryIndexer()
     hi = _rec(importance_score=0.9, title="Important")
     lo = _rec(importance_score=0.1, title="Low")
-    store.save(hi); store.save(lo)
+    store.save(hi)
+    store.save(lo)
     retriever = MemoryRetriever(store=store, indexer=idx)
     results = retriever.important(min_importance=0.7)
     assert all(r.importance_score >= 0.7 for r in results)
 
 
 # ── KnowledgeMemoryManager tests ─────────────────────────────────────────────
+
 
 def test_manager_store_and_search(mgr):
     rec = _rec(title="Django ORM models", summary="Django ORM database models")
@@ -337,6 +357,7 @@ def test_manager_consolidate_returns_dict(mgr):
 
 # ── KnowledgeEngine async tests ───────────────────────────────────────────────
 
+
 async def test_engine_store_and_get(engine):
     rec = _rec()
     saved = await engine.store(rec)
@@ -370,14 +391,18 @@ async def test_engine_repository_memories(engine):
 
 
 async def test_engine_store_task_memory_completed(engine):
-    rec = await engine.store_task_memory("Build API", str(uuid.uuid4()), "Done", status="COMPLETED")
+    rec = await engine.store_task_memory(
+        "Build API", str(uuid.uuid4()), "Done", status="COMPLETED"
+    )
     assert rec.type == MemoryType.TASK
     assert rec.importance_score >= 0.6
     assert "completed" in rec.tags
 
 
 async def test_engine_store_task_memory_failed(engine):
-    rec = await engine.store_task_memory("Build API", str(uuid.uuid4()), "Error", status="FAILED")
+    rec = await engine.store_task_memory(
+        "Build API", str(uuid.uuid4()), "Error", status="FAILED"
+    )
     assert "failed" in rec.tags
 
 
@@ -412,9 +437,14 @@ async def test_engine_store_repository_analysis_health_in_summary(engine):
         "project_name": "myapp",
         "path": "/tmp/myapp",
         "project_type": "web",
-        "languages": [], "frameworks": [], "databases": [],
-        "architecture_layers": [], "api_routes": [],
-        "total_files": 5, "health_score": 42, "risks": [],
+        "languages": [],
+        "frameworks": [],
+        "databases": [],
+        "architecture_layers": [],
+        "api_routes": [],
+        "total_files": 5,
+        "health_score": 42,
+        "risks": [],
     }
     rec = await engine.store_repository_analysis(analysis)
     assert "42" in rec.summary
@@ -433,7 +463,9 @@ async def test_engine_store_tool_usage(engine):
 
 
 async def test_engine_retrieve_for_planning(engine):
-    await engine.store(_rec(title="Flask API guide", summary="Flask API development tips"))
+    await engine.store(
+        _rec(title="Flask API guide", summary="Flask API development tips")
+    )
     results = await engine.retrieve_for_planning("Flask API")
     assert isinstance(results, list)
 
@@ -446,6 +478,7 @@ async def test_engine_consolidate(engine):
 
 # ── MemoryAwarePlanner tests ──────────────────────────────────────────────────
 
+
 async def test_aware_planner_calls_underlying(engine):
     mock_planner = MagicMock()
     mock_planner.async_plan = AsyncMock(return_value=MagicMock())
@@ -456,10 +489,13 @@ async def test_aware_planner_calls_underlying(engine):
 
 async def test_aware_planner_injects_context(engine):
     # Store relevant memory first
-    await engine.store(_rec(
-        title="Flask routing", summary="Flask URL routing and blueprints",
-        type=MemoryType.KNOWLEDGE,
-    ))
+    await engine.store(
+        _rec(
+            title="Flask routing",
+            summary="Flask URL routing and blueprints",
+            type=MemoryType.KNOWLEDGE,
+        )
+    )
     captured: list[str] = []
     mock_planner = MagicMock()
 
@@ -585,8 +621,12 @@ def test_api_consolidate_returns_counts(client):
 
 
 def test_api_list_type_filter(client):
-    client.post("/memory/store", json={**_STORE_BODY, "type": "task", "title": "A task"})
-    client.post("/memory/store", json={**_STORE_BODY, "type": "knowledge", "title": "Know"})
+    client.post(
+        "/memory/store", json={**_STORE_BODY, "type": "task", "title": "A task"}
+    )
+    client.post(
+        "/memory/store", json={**_STORE_BODY, "type": "knowledge", "title": "Know"}
+    )
     r = client.get("/memory?memory_type=task")
     assert r.status_code == 200
     for item in r.json():
@@ -595,15 +635,24 @@ def test_api_list_type_filter(client):
 
 # ── Regression ────────────────────────────────────────────────────────────────
 
+
 def test_memory_type_has_all_seven_values():
     values = {t.value for t in MemoryType}
-    expected = {"conversation", "repository", "knowledge",
-                "decision", "task", "tool_usage", "error"}
+    expected = {
+        "conversation",
+        "repository",
+        "knowledge",
+        "decision",
+        "task",
+        "tool_usage",
+        "error",
+    }
     assert expected == values
 
 
 def test_schema_memory_type_aligns_with_store_type():
     from app.schemas.knowledge import MemoryTypeSchema
+
     store_values = {t.value for t in MemoryType}
     schema_values = {t.value for t in MemoryTypeSchema}
     assert store_values == schema_values
@@ -611,6 +660,7 @@ def test_schema_memory_type_aligns_with_store_type():
 
 def test_router_has_memory_routes():
     from app.api.v1.router import router as v1_router
+
     # FastAPI ≥ 0.115 wraps included routers as _IncludedRouter objects.
     # The sub-router prefix is accessible via include_context.included_router.prefix.
     def _prefixes(router):
@@ -622,8 +672,10 @@ def test_router_has_memory_routes():
             else:
                 result.append(getattr(r, "path", ""))
         return result
+
     paths = _prefixes(v1_router)
     assert any("memory" in p for p in paths)
+
 
 def test_store_get_unknown_returns_none():
     store = MemoryStore(":memory:")
@@ -723,6 +775,7 @@ def test_store_save_updates_existing():
 
 # ── MemoryIndexer tests ───────────────────────────────────────────────────────
 
+
 def test_tokenise_strips_stop_words():
     tokens = _tokenise("the and or but a the")
     assert "the" not in tokens
@@ -774,8 +827,10 @@ def test_indexer_rebuild_from_list():
 
 def test_indexer_relevant_scores_higher():
     idx = MemoryIndexer()
-    r1 = _rec(title="FastAPI REST endpoints guide",
-               summary="FastAPI REST routes endpoints methods")
+    r1 = _rec(
+        title="FastAPI REST endpoints guide",
+        summary="FastAPI REST routes endpoints methods",
+    )
     r2 = _rec(title="Django ORM models", summary="Django database models views")
     idx.rebuild([r1, r2])
     scores = dict(idx.search("FastAPI REST endpoints"))
@@ -784,6 +839,7 @@ def test_indexer_relevant_scores_higher():
 
 
 # ── MemoryRanker tests ────────────────────────────────────────────────────────
+
 
 def test_ranker_score_between_0_and_1():
     score = MemoryRanker().score_single(_rec(importance_score=0.5), 0.8)
@@ -800,7 +856,7 @@ def test_ranker_higher_importance_scores_higher():
 def test_ranker_older_scores_lower():
     r = MemoryRanker()
     old = _rec()
-    old.created_at = (datetime.now(timezone.utc) - timedelta(days=100)).isoformat()
+    old.created_at = (datetime.now(UTC) - timedelta(days=100)).isoformat()
     new = _rec()
     assert r.score_single(new, 1.0) > r.score_single(old, 1.0)
 
@@ -825,6 +881,7 @@ def test_ranker_critical_floor_non_negative():
 
 
 # ── MemoryRetriever tests ─────────────────────────────────────────────────────
+
 
 def test_retriever_search_finds_relevant():
     store = MemoryStore(":memory:")
@@ -889,6 +946,7 @@ def test_retriever_search_empty_query():
 
 # ── KnowledgeMemoryManager tests ─────────────────────────────────────────────
 
+
 def test_manager_store_and_search(mgr):
     rec = _rec(title="Django ORM", summary="Django ORM database models queries")
     mgr.store(rec)
@@ -948,6 +1006,7 @@ def test_manager_repository_memories(mgr):
 
 
 # ── KnowledgeEngine async tests ───────────────────────────────────────────────
+
 
 async def test_engine_store_and_get(engine):
     rec = _rec()
@@ -1030,9 +1089,14 @@ async def test_engine_store_repository_analysis_health_in_summary(engine):
         "project_name": "myapp",
         "path": "/tmp/myapp",
         "project_type": "web",
-        "languages": [], "frameworks": [], "databases": [],
-        "architecture_layers": [], "api_routes": [],
-        "total_files": 5, "health_score": 42, "risks": [],
+        "languages": [],
+        "frameworks": [],
+        "databases": [],
+        "architecture_layers": [],
+        "api_routes": [],
+        "total_files": 5,
+        "health_score": 42,
+        "risks": [],
     }
     rec = await engine.store_repository_analysis(analysis)
     assert "42" in rec.summary
@@ -1051,7 +1115,9 @@ async def test_engine_store_tool_usage(engine):
 
 
 async def test_engine_retrieve_for_planning(engine):
-    await engine.store(_rec(title="Flask API guide", summary="Flask API development tips routing"))
+    await engine.store(
+        _rec(title="Flask API guide", summary="Flask API development tips routing")
+    )
     results = await engine.retrieve_for_planning("Flask API")
     assert isinstance(results, list)
 
@@ -1077,6 +1143,7 @@ async def test_engine_consolidate(engine):
 
 # ── MemoryAwarePlanner tests ──────────────────────────────────────────────────
 
+
 async def test_aware_planner_calls_underlying(engine):
     mock_planner = MagicMock()
     mock_planner.async_plan = AsyncMock(return_value=MagicMock())
@@ -1101,11 +1168,13 @@ async def test_aware_planner_passes_goal_to_underlying(engine):
 
 
 async def test_aware_planner_injects_memory_context(engine):
-    await engine.store(_rec(
-        title="Flask routing patterns",
-        summary="Flask URL routing blueprints endpoints",
-        type=MemoryType.KNOWLEDGE,
-    ))
+    await engine.store(
+        _rec(
+            title="Flask routing patterns",
+            summary="Flask URL routing blueprints endpoints",
+            type=MemoryType.KNOWLEDGE,
+        )
+    )
     captured: list[str] = []
     mock_planner = MagicMock()
 
@@ -1273,24 +1342,32 @@ def test_api_consolidate_returns_counts(client):
 
 # ── Regression tests ──────────────────────────────────────────────────────────
 
+
 def test_memory_type_has_all_seven_values():
     values = {t.value for t in MemoryType}
     expected = {
-        "conversation", "repository", "knowledge",
-        "decision", "task", "tool_usage", "error",
+        "conversation",
+        "repository",
+        "knowledge",
+        "decision",
+        "task",
+        "tool_usage",
+        "error",
     }
     assert values == expected
 
 
 def test_schema_memory_type_aligns_with_store():
     from app.schemas.knowledge import MemoryTypeSchema
-    store_values  = {t.value for t in MemoryType}
+
+    store_values = {t.value for t in MemoryType}
     schema_values = {t.value for t in MemoryTypeSchema}
     assert store_values == schema_values
 
 
 def test_router_has_memory_routes():  # noqa: F811 — intentional second coverage check
     from app.api.v1.router import router as v1_router
+
     # FastAPI ≥ 0.115 wraps included routers as _IncludedRouter objects.
     def _prefixes(router):
         result = []
@@ -1301,6 +1378,7 @@ def test_router_has_memory_routes():  # noqa: F811 — intentional second covera
             else:
                 result.append(getattr(r, "path", ""))
         return result
+
     paths = _prefixes(v1_router)
     assert any("memory" in p for p in paths)
 
@@ -1308,14 +1386,24 @@ def test_router_has_memory_routes():  # noqa: F811 — intentional second covera
 def test_memory_record_to_dict():
     rec = _rec()
     d = rec.to_dict()
-    for key in ("memory_id", "type", "title", "summary", "content",
-                "importance_score", "tags", "source", "created_at"):
+    for key in (
+        "memory_id",
+        "type",
+        "title",
+        "summary",
+        "content",
+        "importance_score",
+        "tags",
+        "source",
+        "created_at",
+    ):
         assert key in d, f"Missing key: {key}"
 
 
 def test_memory_record_default_id_is_uuid():
     rec = _rec()
     import uuid
+
     uuid.UUID(rec.memory_id)  # raises if not valid UUID
 
 
@@ -1339,7 +1427,7 @@ def test_store_all_memory_types_saveable():
 
 def test_knowledge_engine_init_with_memory_db():
     """Engine can be constructed with :memory: db without raising."""
-    engine = KnowledgeEngine(manager=KnowledgeMemoryManager(
-        store=MemoryStore(":memory:")
-    ))
+    engine = KnowledgeEngine(
+        manager=KnowledgeMemoryManager(store=MemoryStore(":memory:"))
+    )
     assert engine.manager is not None

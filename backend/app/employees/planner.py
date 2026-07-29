@@ -56,8 +56,7 @@ from __future__ import annotations
 
 import json
 import re
-import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from app.core.logging import get_logger
@@ -99,73 +98,188 @@ _KNOWN_EMPLOYEE_TYPES = ("researcher", "designer", "developer", "marketing", "ce
 _CATEGORY_KEYWORDS: list[tuple[str, frozenset[str]]] = [
     (
         "software_development",
-        frozenset({
-            # General software craft
-            "code", "coding", "program", "programming", "software",
-            "implement", "implementation", "develop", "development",
-            # Debugging & quality
-            "debug", "debugging", "bug", "fix bug", "bugfix",
-            "refactor", "refactoring", "clean up code", "code review",
-            # Testing
-            "test", "testing", "unit test", "integration test",
-            "end-to-end test", "e2e test", "pytest", "jest",
-            "tdd", "test-driven",
-            # Documentation
-            "docstring", "documentation", "readme", "docs", "document",
-            "jsdoc", "sphinx",
-            # Frontend (code-specific phrasing)
-            "frontend development", "react", "vue", "angular",
-            "next.js", "typescript", "javascript", "html", "css",
-            # DevOps / infra-as-code
-            "devops", "ci/cd", "pipeline", "dockerfile", "docker",
-            "kubernetes", "k8s", "terraform", "infrastructure as code",
-            "iac", "ansible", "deployment script", "github actions",
-            "shell script", "bash script",
-            # Database / data layer
-            "sql", "query", "schema", "migration", "database schema",
-            "stored procedure", "orm",
-            # Scripting
-            "script", "scripting", "automation script", "python script",
-            "shell", "cli tool", "command-line tool",
-        }),
+        frozenset(
+            {
+                # General software craft
+                "code",
+                "coding",
+                "program",
+                "programming",
+                "software",
+                "implement",
+                "implementation",
+                "develop",
+                "development",
+                # Debugging & quality
+                "debug",
+                "debugging",
+                "bug",
+                "fix bug",
+                "bugfix",
+                "refactor",
+                "refactoring",
+                "clean up code",
+                "code review",
+                # Testing
+                "test",
+                "testing",
+                "unit test",
+                "integration test",
+                "end-to-end test",
+                "e2e test",
+                "pytest",
+                "jest",
+                "tdd",
+                "test-driven",
+                # Documentation
+                "docstring",
+                "documentation",
+                "readme",
+                "docs",
+                "document",
+                "jsdoc",
+                "sphinx",
+                # Frontend (code-specific phrasing)
+                "frontend development",
+                "react",
+                "vue",
+                "angular",
+                "next.js",
+                "typescript",
+                "javascript",
+                "html",
+                "css",
+                # DevOps / infra-as-code
+                "devops",
+                "ci/cd",
+                "pipeline",
+                "dockerfile",
+                "docker",
+                "kubernetes",
+                "k8s",
+                "terraform",
+                "infrastructure as code",
+                "iac",
+                "ansible",
+                "deployment script",
+                "github actions",
+                "shell script",
+                "bash script",
+                # Database / data layer
+                "sql",
+                "query",
+                "schema",
+                "migration",
+                "database schema",
+                "stored procedure",
+                "orm",
+                # Scripting
+                "script",
+                "scripting",
+                "automation script",
+                "python script",
+                "shell",
+                "cli tool",
+                "command-line tool",
+            }
+        ),
     ),
     (
         "website",
-        frozenset({
-            "website", "web site", "landing page", "homepage", "web page",
-            "web app", "webapp", "saas", "frontend", "full stack", "fullstack",
-            "portal", "platform", "web application",
-        }),
+        frozenset(
+            {
+                "website",
+                "web site",
+                "landing page",
+                "homepage",
+                "web page",
+                "web app",
+                "webapp",
+                "saas",
+                "frontend",
+                "full stack",
+                "fullstack",
+                "portal",
+                "platform",
+                "web application",
+            }
+        ),
     ),
     (
         "api",
-        frozenset({
-            "api", "rest", "restful", "graphql", "endpoint", "backend",
-            "microservice", "service", "webhook", "integration",
-        }),
+        frozenset(
+            {
+                "api",
+                "rest",
+                "restful",
+                "graphql",
+                "endpoint",
+                "backend",
+                "microservice",
+                "service",
+                "webhook",
+                "integration",
+            }
+        ),
     ),
     (
         "ui",
-        frozenset({
-            "ui", "ux", "interface", "design", "wireframe", "mockup",
-            "prototype", "component", "layout", "dashboard",
-        }),
+        frozenset(
+            {
+                "ui",
+                "ux",
+                "interface",
+                "design",
+                "wireframe",
+                "mockup",
+                "prototype",
+                "component",
+                "layout",
+                "dashboard",
+            }
+        ),
     ),
     (
         "research",
-        frozenset({
-            "research", "analyse", "analyze", "analysis", "investigate",
-            "study", "report", "survey", "summarise", "summarize",
-            "compare", "comparison", "review", "audit",
-        }),
+        frozenset(
+            {
+                "research",
+                "analyse",
+                "analyze",
+                "analysis",
+                "investigate",
+                "study",
+                "report",
+                "survey",
+                "summarise",
+                "summarize",
+                "compare",
+                "comparison",
+                "review",
+                "audit",
+            }
+        ),
     ),
     (
         "marketing",
-        frozenset({
-            "marketing", "campaign", "content", "copy", "seo", "blog",
-            "social", "brand", "messaging", "announcement", "launch",
-            "promotion", "email", "newsletter",
-        }),
+        frozenset(
+            {
+                "marketing",
+                "campaign",
+                "content",
+                "copy",
+                "seo",
+                "blog",
+                "social",
+                "brand",
+                "messaging",
+                "announcement",
+                "launch",
+                "promotion",
+                "email",
+                "newsletter",
+            }
+        ),
     ),
 ]
 
@@ -374,7 +488,7 @@ class TaskPlanner:
     def __init__(
         self,
         registered_types: set[str] | None = None,
-        runtime_manager: "RuntimeManager | None" = None,
+        runtime_manager: RuntimeManager | None = None,
         planning_model: str = _DEFAULT_PLANNING_MODEL,
     ) -> None:
         self._registered_types = registered_types
@@ -519,7 +633,9 @@ class TaskPlanner:
             A fully constructed :class:`ExecutionPlan` on success,
             or ``None`` if any step fails (so the caller can fall back).
         """
-        from app.runtime.runtime import GenerateRequest  # local import avoids circularity
+        from app.runtime.runtime import (
+            GenerateRequest,  # local import avoids circularity
+        )
 
         prompt = self._build_prompt(goal)
         try:
@@ -631,6 +747,7 @@ Goal: {goal}"""
         # Step 2 — validate against ExecutionPlanSchema
         try:
             from app.schemas.planner import ExecutionPlanSchema  # local import
+
             schema = ExecutionPlanSchema.model_validate(data)
         except Exception as exc:
             logger.warning(
@@ -740,7 +857,7 @@ Goal: {goal}"""
             },
             created_at=schema.created_at
             if isinstance(schema.created_at, datetime)
-            else datetime.now(timezone.utc),
+            else datetime.now(UTC),
         )
 
     # ── Rule-based planning ───────────────────────────────────────────────────
@@ -818,9 +935,13 @@ Goal: {goal}"""
         tasks: list[EmployeeTask] = []
         previous_id: str | None = None
 
-        for step_index, (employee, title_tmpl, desc_tmpl, priority, duration) in enumerate(
-            template
-        ):
+        for step_index, (
+            employee,
+            title_tmpl,
+            desc_tmpl,
+            priority,
+            duration,
+        ) in enumerate(template):
             task = EmployeeTask(
                 title=title_tmpl.replace("{goal}", goal),
                 description=desc_tmpl.replace("{goal}", goal),

@@ -8,14 +8,13 @@ in ``app/models/__init__.py`` for Alembic to include it.
 import asyncio
 from logging.config import fileConfig
 
-from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
-
-from app.core.config import get_settings
-from app.core.database import Base
 
 # Import all models so their tables are registered on Base.metadata
 import app.models  # noqa: F401 — side-effect import for Alembic discovery
+from alembic import context
+from app.core.config import get_settings
+from app.core.database import Base
 
 config = context.config
 settings = get_settings()

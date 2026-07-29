@@ -17,10 +17,10 @@ Design
 
 from __future__ import annotations
 
-from collections import defaultdict, deque
+from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, Sequence
-
+from typing import Any
 
 # ── Exceptions ────────────────────────────────────────────────────────────────
 
@@ -29,9 +29,7 @@ class DependencyCycleError(ValueError):
     """Raised when the dependency graph contains a cycle."""
 
     def __init__(self, cycle_nodes: list[str]) -> None:
-        super().__init__(
-            f"Dependency cycle detected involving tasks: {cycle_nodes}"
-        )
+        super().__init__(f"Dependency cycle detected involving tasks: {cycle_nodes}")
         self.cycle_nodes = cycle_nodes
 
 
@@ -145,7 +143,7 @@ class DependencyResolver:
         dependents: dict[str, list[str]] = defaultdict(list)
 
         for task in tasks:
-            for dep in (task.dependencies or []):
+            for dep in task.dependencies or []:
                 if dep not in ids:
                     # External dependency (completed before this batch) — skip
                     continue
@@ -168,7 +166,7 @@ class DependencyResolver:
             dep_waves: set[int] = set()
             for tid in ready:
                 task_deps = next(t.dependencies for t in tasks if t.id == tid)
-                for dep in (task_deps or []):
+                for dep in task_deps or []:
                     if dep in wave_of:
                         dep_waves.add(wave_of[dep])
 
@@ -235,9 +233,7 @@ class DependencyResolver:
             if task.id in done:
                 continue
             deps_satisfied = all(
-                dep in done
-                for dep in (task.dependencies or [])
-                if dep in ids_in_batch
+                dep in done for dep in (task.dependencies or []) if dep in ids_in_batch
             )
             if deps_satisfied:
                 ready.append(task)
@@ -264,13 +260,11 @@ class DependencyResolver:
         task_map = {t.id: t for t in tasks}
 
         # dist[tid] = (longest_chain_length, predecessor_id)
-        dist: dict[str, tuple[int, str | None]] = {
-            tid: (1, None) for tid in order
-        }
+        dist: dict[str, tuple[int, str | None]] = {tid: (1, None) for tid in order}
 
         for tid in order:
             task = task_map[tid]
-            for dep in (task.dependencies or []):
+            for dep in task.dependencies or []:
                 if dep not in dist:
                     continue
                 candidate = dist[dep][0] + 1
@@ -315,11 +309,9 @@ class DependencyResolver:
                 errors.append(f"Duplicate task ID: '{task.id}'")
             seen_ids.add(task.id)
 
-            for dep in (task.dependencies or []):
+            for dep in task.dependencies or []:
                 if dep == task.id:
-                    errors.append(
-                        f"Task '{task.id}' lists itself as a dependency."
-                    )
+                    errors.append(f"Task '{task.id}' lists itself as a dependency.")
                 elif dep not in all_ids:
                     # External deps are allowed; only flag local ones
                     pass  # external deps are silently allowed

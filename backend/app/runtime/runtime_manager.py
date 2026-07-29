@@ -129,9 +129,7 @@ class RuntimeManager:
             KeyError: If the name is not registered.
         """
         if name not in self._runtimes:
-            raise KeyError(
-                f"Cannot set default — runtime '{name}' is not registered."
-            )
+            raise KeyError(f"Cannot set default — runtime '{name}' is not registered.")
         self._default = name
         logger.info("default runtime set", name=name)
 
@@ -158,9 +156,7 @@ class RuntimeManager:
             return self._runtimes[self._default]
         if name not in self._runtimes:
             available = list(self._runtimes)
-            raise KeyError(
-                f"Runtime '{name}' not found. Available: {available}"
-            )
+            raise KeyError(f"Runtime '{name}' not found. Available: {available}")
         return self._runtimes[name]
 
     async def generate(

@@ -20,8 +20,6 @@ Usage::
         return paginate(items, total, pagination)
 """
 
-from dataclasses import dataclass
-
 from fastapi import Query
 
 from app.schemas.common import PaginatedResponse, PaginationMeta

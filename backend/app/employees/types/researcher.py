@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from app.conversation.models import ConversationRequest
+from app.core.logging import get_logger
 from app.employees.base_employee import (
     BaseEmployee,
     EmployeeCapability,
@@ -18,7 +19,6 @@ from app.employees.base_employee import (
     TaskResult,
     employee_type,
 )
-from app.core.logging import get_logger
 
 if TYPE_CHECKING:
     from app.conversation.service import ConversationService
@@ -126,6 +126,7 @@ class ResearcherEmployee(BaseEmployee):
         if self._runtime is not None:
             from app.conversation.service import ConversationService
             from app.prompts.renderer import PromptRenderer
+
             self._conversation_service = ConversationService(
                 runtime_manager=self._runtime,
                 memory_manager=self._memory,

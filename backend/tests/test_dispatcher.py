@@ -52,24 +52,21 @@ from __future__ import annotations
 
 import uuid
 
-import pytest
-
 from app.employees.dispatcher import (
-    DispatchError,
-    DispatchResult,
-    DispatchStatus,
-    DispatchSummary,
-    TaskDispatcher,
     _ERR_EMPTY_DESCRIPTION,
     _ERR_EMPTY_EMPLOYEE,
     _ERR_EMPTY_TITLE,
     _ERR_INVALID_PLAN,
     _ERR_UNKNOWN_EMPLOYEE,
+    DispatchError,
+    DispatchResult,
+    DispatchStatus,
+    DispatchSummary,
+    TaskDispatcher,
 )
 from app.employees.employee_registry import EmployeeRegistry
 from app.employees.planner import TaskPlanner
-from app.employees.task import EmployeeTask, ExecutionPlan, TaskPriority, TaskStatus
-
+from app.employees.task import EmployeeTask, ExecutionPlan
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
@@ -78,7 +75,11 @@ from app.employees.task import EmployeeTask, ExecutionPlan, TaskPriority, TaskSt
 
 def _make_registry(*type_names: str) -> EmployeeRegistry:
     """Return an EmployeeRegistry with minimal stub classes for given type names."""
-    from app.employees.base_employee import BaseEmployee, EmployeeConfig, TaskContext, TaskResult
+    from app.employees.base_employee import (
+        BaseEmployee,
+        TaskContext,
+        TaskResult,
+    )
 
     reg = EmployeeRegistry()
     for name in type_names:
@@ -90,11 +91,12 @@ def _make_registry(*type_names: str) -> EmployeeRegistry:
                 "employee_type": name,
                 "description": f"{name} stub",
                 "capabilities": [],
-                "_execute": lambda self, ctx: TaskResult(task_id=ctx.task_id, output="stub"),
+                "_execute": lambda self, ctx: TaskResult(
+                    task_id=ctx.task_id, output="stub"
+                ),
             },
         )
         # _execute must be a coroutine
-        import asyncio
 
         async def _exec(self: object, ctx: TaskContext) -> TaskResult:
             return TaskResult(task_id=ctx.task_id, output="stub")
@@ -167,12 +169,16 @@ def test_dispatch_error_default_metadata() -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def _make_dispatch_result(status: DispatchStatus = DispatchStatus.DISPATCHED) -> DispatchResult:
+def _make_dispatch_result(
+    status: DispatchStatus = DispatchStatus.DISPATCHED,
+) -> DispatchResult:
     return DispatchResult(
         task_id="t-1",
         status=status,
         employee_type="developer" if status == DispatchStatus.DISPATCHED else None,
-        employee_class_name="DeveloperEmployee" if status == DispatchStatus.DISPATCHED else None,
+        employee_class_name="DeveloperEmployee"
+        if status == DispatchStatus.DISPATCHED
+        else None,
         task_title="Do something",
         task_description="Description here.",
     )
@@ -200,9 +206,16 @@ def test_dispatch_result_to_dict_shape() -> None:
     r = _make_dispatch_result()
     d = r.to_dict()
     for key in (
-        "task_id", "status", "employee_type", "employee_class_name",
-        "task_title", "task_description", "dependencies", "error",
-        "dispatched_at", "metadata",
+        "task_id",
+        "status",
+        "employee_type",
+        "employee_class_name",
+        "task_title",
+        "task_description",
+        "dependencies",
+        "error",
+        "dispatched_at",
+        "metadata",
     ):
         assert key in d, f"Missing key: {key}"
     assert d["status"] == "DISPATCHED"
@@ -221,9 +234,12 @@ def test_dispatch_result_to_dict_with_error() -> None:
 def test_dispatch_result_dependencies_copied() -> None:
     dep_id = str(uuid.uuid4())
     r = DispatchResult(
-        task_id="t", status=DispatchStatus.DISPATCHED,
-        employee_type="ceo", employee_class_name="CEO",
-        task_title="T", task_description="D",
+        task_id="t",
+        status=DispatchStatus.DISPATCHED,
+        employee_type="ceo",
+        employee_class_name="CEO",
+        task_title="T",
+        task_description="D",
         dependencies=[dep_id],
     )
     assert dep_id in r.dependencies
@@ -241,11 +257,13 @@ def _make_summary(results: list[DispatchResult]) -> DispatchSummary:
 
 
 def test_summary_counts() -> None:
-    s = _make_summary([
-        _make_dispatch_result(DispatchStatus.DISPATCHED),
-        _make_dispatch_result(DispatchStatus.FAILED),
-        _make_dispatch_result(DispatchStatus.SKIPPED),
-    ])
+    s = _make_summary(
+        [
+            _make_dispatch_result(DispatchStatus.DISPATCHED),
+            _make_dispatch_result(DispatchStatus.FAILED),
+            _make_dispatch_result(DispatchStatus.SKIPPED),
+        ]
+    )
     assert s.total_tasks == 3
     assert s.dispatched_count == 1
     assert s.failed_count == 1
@@ -253,18 +271,22 @@ def test_summary_counts() -> None:
 
 
 def test_summary_is_fully_dispatched_true() -> None:
-    s = _make_summary([
-        _make_dispatch_result(DispatchStatus.DISPATCHED),
-        _make_dispatch_result(DispatchStatus.DISPATCHED),
-    ])
+    s = _make_summary(
+        [
+            _make_dispatch_result(DispatchStatus.DISPATCHED),
+            _make_dispatch_result(DispatchStatus.DISPATCHED),
+        ]
+    )
     assert s.is_fully_dispatched is True
 
 
 def test_summary_is_fully_dispatched_false_on_failure() -> None:
-    s = _make_summary([
-        _make_dispatch_result(DispatchStatus.DISPATCHED),
-        _make_dispatch_result(DispatchStatus.FAILED),
-    ])
+    s = _make_summary(
+        [
+            _make_dispatch_result(DispatchStatus.DISPATCHED),
+            _make_dispatch_result(DispatchStatus.FAILED),
+        ]
+    )
     assert s.is_fully_dispatched is False
 
 
@@ -304,9 +326,16 @@ def test_summary_to_dict_shape() -> None:
     s = _make_summary([_make_dispatch_result()])
     d = s.to_dict()
     for key in (
-        "plan_id", "plan_goal", "total_tasks", "dispatched_count",
-        "failed_count", "skipped_count", "is_fully_dispatched",
-        "errors", "results", "dispatched_at",
+        "plan_id",
+        "plan_goal",
+        "total_tasks",
+        "dispatched_count",
+        "failed_count",
+        "skipped_count",
+        "is_fully_dispatched",
+        "errors",
+        "results",
+        "dispatched_at",
     ):
         assert key in d, f"Missing key: {key}"
     assert d["total_tasks"] == 1
@@ -403,7 +432,9 @@ def test_dispatch_task_metadata_copied() -> None:
 def test_dispatch_task_task_title_and_description_in_result() -> None:
     reg = _make_registry("designer")
     d = TaskDispatcher(registry=reg)
-    task = _make_task(employee="designer", title="Design UI", description="Design the interface.")
+    task = _make_task(
+        employee="designer", title="Design UI", description="Design the interface."
+    )
     result = d.dispatch_task(task)
     assert result.task_title == "Design UI"
     assert result.task_description == "Design the interface."

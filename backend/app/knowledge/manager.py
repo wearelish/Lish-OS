@@ -15,8 +15,6 @@ KnowledgeEngine for async callers).
 
 from __future__ import annotations
 
-from typing import Any
-
 from app.core.logging import get_logger
 from app.knowledge.indexer import MemoryIndexer
 from app.knowledge.ranker import MemoryRanker
@@ -26,7 +24,7 @@ from app.knowledge.store import MemoryRecord, MemoryStore, MemoryType
 logger = get_logger(__name__)
 
 # Importance thresholds for automatic deduplication
-_DEDUP_IMPORTANCE_KEEP = 1.0   # always keep critical memories
+_DEDUP_IMPORTANCE_KEEP = 1.0  # always keep critical memories
 
 
 class KnowledgeMemoryManager:
@@ -42,9 +40,9 @@ class KnowledgeMemoryManager:
         store: MemoryStore | None = None,
         indexer: MemoryIndexer | None = None,
     ) -> None:
-        self._store   = store   or MemoryStore()      # :memory: default
+        self._store = store or MemoryStore()  # :memory: default
         self._indexer = indexer or MemoryIndexer()
-        self._ranker  = MemoryRanker()
+        self._ranker = MemoryRanker()
         self._retriever = MemoryRetriever(
             store=self._store,
             indexer=self._indexer,
@@ -141,7 +139,7 @@ class KnowledgeMemoryManager:
         Returns:
             Dict with keys ``merged``, ``deleted``.
         """
-        merged  = self._merge_duplicates()
+        merged = self._merge_duplicates()
         deleted = self._store.delete_obsolete(
             max_age_days=max_age_days,
             min_importance=min_importance,

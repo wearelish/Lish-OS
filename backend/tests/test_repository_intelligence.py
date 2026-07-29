@@ -53,30 +53,29 @@ API endpoints (HTTP):
 Regression:
   - All existing routes unaffected
 """
+
 from __future__ import annotations
 
 import json
-import os
-import tempfile
 import uuid
+from datetime import UTC
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.api.v1.repository import router as repo_router
+from app.repository.analyzer import RepositoryAnalyzer, get_analyses_store
+from app.repository.architecture_analyzer import ArchitectureAnalyzer
+from app.repository.dependency_analyzer import DependencyAnalyzer
 from app.repository.file_analyzer import FileAnalyzer
 from app.repository.framework_detector import FrameworkDetector
-from app.repository.dependency_analyzer import DependencyAnalyzer
-from app.repository.architecture_analyzer import ArchitectureAnalyzer
 from app.repository.summary_generator import ProjectSummaryGenerator
-from app.repository.analyzer import RepositoryAnalyzer, get_analyses_store
-from app.api.v1.repository import router as repo_router
-
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def tmp_repo(tmp_path: Path) -> Path:
@@ -84,7 +83,7 @@ def tmp_repo(tmp_path: Path) -> Path:
     # Python FastAPI backend
     (tmp_path / "app").mkdir()
     (tmp_path / "app" / "main.py").write_text(
-        'from fastapi import FastAPI\napp = FastAPI()\n'
+        "from fastapi import FastAPI\napp = FastAPI()\n"
         '@app.get("/health")\ndef health(): return {"status": "ok"}\n'
     )
     (tmp_path / "app" / "models.py").write_text("from sqlalchemy import Column\n")
@@ -94,17 +93,21 @@ def tmp_repo(tmp_path: Path) -> Path:
     )
     (tmp_path / "app" / "routes").mkdir()
     (tmp_path / "app" / "routes" / "users.py").write_text(
-        'from fastapi import APIRouter\nrouter = APIRouter()\n'
+        "from fastapi import APIRouter\nrouter = APIRouter()\n"
         '@router.get("/users")\ndef list_users(): return []\n'
         '@router.post("/users")\ndef create_user(): return {}\n'
     )
     # TypeScript frontend
     (tmp_path / "frontend").mkdir()
-    (tmp_path / "frontend" / "package.json").write_text(json.dumps({
-        "name": "frontend",
-        "dependencies": {"react": "^18.0.0", "next": "^14.0.0"},
-        "devDependencies": {"typescript": "^5.0.0", "tailwindcss": "^3.0.0"},
-    }))
+    (tmp_path / "frontend" / "package.json").write_text(
+        json.dumps(
+            {
+                "name": "frontend",
+                "dependencies": {"react": "^18.0.0", "next": "^14.0.0"},
+                "devDependencies": {"typescript": "^5.0.0", "tailwindcss": "^3.0.0"},
+            }
+        )
+    )
     (tmp_path / "frontend" / "next.config.js").write_text("module.exports = {}\n")
     (tmp_path / "frontend" / "tailwind.config.ts").write_text("export default {}\n")
     (tmp_path / "frontend" / "src").mkdir()
@@ -128,7 +131,9 @@ def tmp_repo(tmp_path: Path) -> Path:
     # CI/CD
     gh = tmp_path / ".github" / "workflows"
     gh.mkdir(parents=True)
-    (gh / "ci.yml").write_text("on: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n")
+    (gh / "ci.yml").write_text(
+        "on: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n"
+    )
     # Tests
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_main.py").write_text(
@@ -156,6 +161,7 @@ def client(test_app: FastAPI) -> TestClient:
 
 
 # ── FileAnalyzer ──────────────────────────────────────────────────────────────
+
 
 class TestFileAnalyzer:
     def test_scan_returns_files(self, tmp_repo: Path) -> None:
@@ -286,6 +292,7 @@ class TestFileAnalyzer:
 
 # ── FrameworkDetector ─────────────────────────────────────────────────────────
 
+
 class TestFrameworkDetector:
     def test_detects_fastapi_from_requirements(self, tmp_repo: Path) -> None:
         fd = FrameworkDetector()
@@ -392,6 +399,7 @@ class TestFrameworkDetector:
 
 # ── DependencyAnalyzer ────────────────────────────────────────────────────────
 
+
 class TestDependencyAnalyzer:
     def test_builds_nodes_from_python(self, tmp_repo: Path) -> None:
         da = DependencyAnalyzer()
@@ -472,6 +480,7 @@ class TestDependencyAnalyzer:
 
 # ── ArchitectureAnalyzer ──────────────────────────────────────────────────────
 
+
 class TestArchitectureAnalyzer:
     def test_detects_services_layer(self) -> None:
         aa = ArchitectureAnalyzer()
@@ -519,7 +528,7 @@ class TestArchitectureAnalyzer:
         aa = ArchitectureAnalyzer()
         lines = {
             "app/routes/users.py": [
-                "@router.get(\"/users\")",
+                '@router.get("/users")',
                 "def list_users(): return []",
             ]
         }
@@ -530,7 +539,7 @@ class TestArchitectureAnalyzer:
         aa = ArchitectureAnalyzer()
         lines = {
             "app/routes/users.py": [
-                "@router.post(\"/users\")",
+                '@router.post("/users")',
                 "def create_user(): return {}",
             ]
         }
@@ -541,7 +550,7 @@ class TestArchitectureAnalyzer:
         aa = ArchitectureAnalyzer()
         lines = {
             "app.py": [
-                "@app.route(\"/health\", methods=[\"GET\"])",
+                '@app.route("/health", methods=["GET"])',
                 "def health(): return 'ok'",
             ]
         }
@@ -604,6 +613,7 @@ class TestArchitectureAnalyzer:
 
 # ── ProjectSummaryGenerator ───────────────────────────────────────────────────
 
+
 def _full_analysis(tmp_repo: Path) -> dict[str, Any]:
     """Run the synchronous pipeline on tmp_repo and return the raw dict."""
     ra = RepositoryAnalyzer()
@@ -641,8 +651,15 @@ class TestProjectSummaryGenerator:
         gen = ProjectSummaryGenerator()
         analysis = _full_analysis(tmp_repo)
         _, breakdown = gen.score(analysis)
-        for key in ("has_readme", "has_tests", "has_ci_cd", "has_docker",
-                    "has_requirements", "has_env_example", "entry_points"):
+        for key in (
+            "has_readme",
+            "has_tests",
+            "has_ci_cd",
+            "has_docker",
+            "has_requirements",
+            "has_env_example",
+            "entry_points",
+        ):
             assert key in breakdown
 
     def test_readme_score_positive(self, tmp_repo: Path) -> None:
@@ -701,14 +718,30 @@ class TestProjectSummaryGenerator:
         gen = ProjectSummaryGenerator()
         analysis = _full_analysis(tmp_repo)
         summary = gen.generate_summary(analysis)
-        for field in ("analysis_id", "project_name", "project_type",
-                      "primary_language", "languages", "frameworks",
-                      "databases", "architecture", "entry_points",
-                      "has_tests", "has_ci_cd", "has_docker",
-                      "has_documentation", "api_route_count",
-                      "total_files", "total_lines", "health_score",
-                      "risks", "build_tools", "package_managers",
-                      "missing_documentation", "overview"):
+        for field in (
+            "analysis_id",
+            "project_name",
+            "project_type",
+            "primary_language",
+            "languages",
+            "frameworks",
+            "databases",
+            "architecture",
+            "entry_points",
+            "has_tests",
+            "has_ci_cd",
+            "has_docker",
+            "has_documentation",
+            "api_route_count",
+            "total_files",
+            "total_lines",
+            "health_score",
+            "risks",
+            "build_tools",
+            "package_managers",
+            "missing_documentation",
+            "overview",
+        ):
             assert field in summary, f"Missing field: {field}"
 
     def test_generate_summary_overview_nonempty(self, tmp_repo: Path) -> None:
@@ -744,6 +777,7 @@ class TestProjectSummaryGenerator:
 
 
 # ── RepositoryAnalyzer (integration) ──────────────────────────────────────────
+
 
 class TestRepositoryAnalyzerIntegration:
     def test_sync_pipeline_returns_dict(self, tmp_repo: Path) -> None:
@@ -849,6 +883,7 @@ class TestRepositoryAnalyzerIntegration:
 
     async def test_start_completes_in_background(self, tmp_repo: Path) -> None:
         import asyncio
+
         ra = RepositoryAnalyzer()
         analysis_id = await ra.start(str(tmp_repo))
         # Give background task time to finish
@@ -861,6 +896,7 @@ class TestRepositoryAnalyzerIntegration:
 
     async def test_failed_record_on_bad_path(self) -> None:
         import asyncio
+
         ra = RepositoryAnalyzer()
         analysis_id = await ra.start("/nonexistent/path/xyz")
         for _ in range(20):
@@ -874,6 +910,7 @@ class TestRepositoryAnalyzerIntegration:
 
 # ── API endpoints ─────────────────────────────────────────────────────────────
 
+
 class TestRepositoryAPI:
     def test_post_analyze_returns_202(self, client: TestClient, tmp_repo: Path) -> None:
         r = client.post("/repository/analyze", json={"path": str(tmp_repo)})
@@ -882,7 +919,7 @@ class TestRepositoryAPI:
     def test_post_analyze_bad_path_returns_400(self, client: TestClient) -> None:
         r = client.post(
             "/repository/analyze",
-            json={"path": "/nonexistent/path/that/does/not/exist"}
+            json={"path": "/nonexistent/path/that/does/not/exist"},
         )
         assert r.status_code == 400
 
@@ -935,8 +972,8 @@ class TestRepositoryAPI:
         self, client: TestClient, tmp_repo: Path
     ) -> None:
         # Inject a RUNNING record directly
-        from app.repository.analyzer import get_analyses_store
-        from datetime import datetime, timezone
+        from datetime import datetime
+
         fake_id = str(uuid.uuid4())
         get_analyses_store()[fake_id] = {
             "analysis_id": fake_id,
@@ -944,16 +981,27 @@ class TestRepositoryAPI:
             "path": str(tmp_repo),
             "project_name": "test",
             "project_type": "unknown",
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
             "completed_at": None,
             "duration_ms": 0.0,
             "error": None,
-            "languages": [], "primary_language": "", "frameworks": [],
-            "databases": [], "entry_points": [], "api_routes": [],
-            "architecture_layers": [], "dependency_graph": [],
-            "config_files": [], "ci_cd": [], "testing": [], "risks": [],
-            "total_files": 0, "total_lines": 0, "total_dirs": 0,
-            "health_score": 0, "health_breakdown": {},
+            "languages": [],
+            "primary_language": "",
+            "frameworks": [],
+            "databases": [],
+            "entry_points": [],
+            "api_routes": [],
+            "architecture_layers": [],
+            "dependency_graph": [],
+            "config_files": [],
+            "ci_cd": [],
+            "testing": [],
+            "risks": [],
+            "total_files": 0,
+            "total_lines": 0,
+            "total_dirs": 0,
+            "health_score": 0,
+            "health_breakdown": {},
         }
         r = client.get(f"/repository/{fake_id}/summary")
         assert r.status_code == 202
@@ -969,30 +1017,42 @@ class TestRepositoryAPI:
     ) -> None:
         r = client.post("/repository/analyze", json={"path": str(tmp_repo)})
         data = r.json()
-        for field in ("analysis_id", "status", "path", "project_name",
-                      "project_type", "created_at", "languages",
-                      "frameworks", "health_score"):
+        for field in (
+            "analysis_id",
+            "status",
+            "path",
+            "project_name",
+            "project_type",
+            "created_at",
+            "languages",
+            "frameworks",
+            "health_score",
+        ):
             assert field in data, f"Missing field: {field}"
 
-    def test_post_with_custom_options(
-        self, client: TestClient, tmp_repo: Path
-    ) -> None:
-        r = client.post("/repository/analyze", json={
-            "path": str(tmp_repo),
-            "include_dependency_graph": False,
-            "max_file_size_kb": 256,
-        })
+    def test_post_with_custom_options(self, client: TestClient, tmp_repo: Path) -> None:
+        r = client.post(
+            "/repository/analyze",
+            json={
+                "path": str(tmp_repo),
+                "include_dependency_graph": False,
+                "max_file_size_kb": 256,
+            },
+        )
         assert r.status_code == 202
 
 
 # ── Regression ────────────────────────────────────────────────────────────────
 
+
 class TestRegression:
     """Ensure existing endpoints are not broken by new router registration."""
 
     def test_health_endpoint_still_accessible(self) -> None:
-        from app.api.v1.router import router as v1_router
         from fastapi import FastAPI
+
+        from app.api.v1.router import router as v1_router
+
         app = FastAPI()
         app.include_router(v1_router, prefix="/api")
         client = TestClient(app)
@@ -1002,17 +1062,21 @@ class TestRegression:
 
     def test_repository_router_registered_in_v1(self) -> None:
         from app.api.v1.router import router as v1_router
+
         # FastAPI ≥ 0.115 wraps included routers as _IncludedRouter objects.
         # The sub-router prefix lives in include_context.included_router.prefix.
         def _prefixes(router):
             result = []
             for r in router.routes:
-                sub = getattr(getattr(r, "include_context", None), "included_router", None)
+                sub = getattr(
+                    getattr(r, "include_context", None), "included_router", None
+                )
                 if sub is not None:
                     result.append(sub.prefix)
                 else:
                     result.append(getattr(r, "path", ""))
             return result
+
         prefixes = _prefixes(v1_router)
         assert any("repository" in str(p) for p in prefixes)
 
@@ -1030,24 +1094,37 @@ class TestRegression:
         assert fa._detect_language("docker-compose.yml") == "YAML"
 
     def test_schema_validates_from_dict(self) -> None:
-        from datetime import datetime, timezone
-        from app.schemas.repository import RepositoryAnalysisSchema, AnalysisStatus
+        from datetime import datetime
+
+        from app.schemas.repository import AnalysisStatus, RepositoryAnalysisSchema
+
         record = {
             "analysis_id": str(uuid.uuid4()),
             "status": "COMPLETED",
             "path": "/tmp/myrepo",
             "project_name": "myrepo",
             "project_type": "api",
-            "created_at": datetime.now(timezone.utc),
+            "created_at": datetime.now(UTC),
             "completed_at": None,
             "duration_ms": 123.4,
             "error": None,
-            "languages": [], "frameworks": [], "databases": [],
-            "entry_points": [], "api_routes": [], "architecture_layers": [],
-            "dependency_graph": [], "config_files": [], "ci_cd": [],
-            "testing": [], "risks": [], "primary_language": "Python",
-            "total_files": 10, "total_lines": 500, "total_dirs": 3,
-            "health_score": 75, "health_breakdown": {},
+            "languages": [],
+            "frameworks": [],
+            "databases": [],
+            "entry_points": [],
+            "api_routes": [],
+            "architecture_layers": [],
+            "dependency_graph": [],
+            "config_files": [],
+            "ci_cd": [],
+            "testing": [],
+            "risks": [],
+            "primary_language": "Python",
+            "total_files": 10,
+            "total_lines": 500,
+            "total_dirs": 3,
+            "health_score": 75,
+            "health_breakdown": {},
         }
         schema = RepositoryAnalysisSchema.model_validate(record)
         assert schema.analysis_id == record["analysis_id"]
@@ -1055,6 +1132,7 @@ class TestRegression:
 
     def test_project_summary_schema_validates(self) -> None:
         from app.schemas.repository import ProjectSummarySchema
+
         data = {
             "analysis_id": str(uuid.uuid4()),
             "project_name": "test",

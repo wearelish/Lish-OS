@@ -233,10 +233,12 @@ class EmployeeService(BaseService):
 
     def _to_type_schema(self, raw: dict[str, Any]) -> EmployeeTypeSchema:
         caps = [self._to_capability_schema(c) for c in raw.get("capabilities", [])]
-        return EmployeeTypeSchema.model_validate({
-            "name": raw["name"],
-            "class": raw.get("class", ""),
-            "description": raw.get("description", ""),
-            "default_model": raw.get("default_model", ""),
-            "capabilities": [c.model_dump() for c in caps],
-        })
+        return EmployeeTypeSchema.model_validate(
+            {
+                "name": raw["name"],
+                "class": raw.get("class", ""),
+                "description": raw.get("description", ""),
+                "default_model": raw.get("default_model", ""),
+                "capabilities": [c.model_dump() for c in caps],
+            }
+        )

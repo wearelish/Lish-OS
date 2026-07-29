@@ -30,7 +30,9 @@ from app.tools.base_tool import BaseTool, ToolInput, ToolParameter, ToolResult
 logger = get_logger(__name__)
 
 _DEFAULT_WORKSPACE = Path("/tmp/lishos_workspace")
-_VALID_OPERATIONS = frozenset({"read", "write", "append", "exists", "mkdir", "delete", "list"})
+_VALID_OPERATIONS = frozenset(
+    {"read", "write", "append", "exists", "mkdir", "delete", "list"}
+)
 
 
 def _safe_path(requested: str, workspace: Path) -> Path | None:

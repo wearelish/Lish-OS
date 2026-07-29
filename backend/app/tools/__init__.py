@@ -15,7 +15,13 @@ file_tool.py        FileTool — safe workspace filesystem operations.
 base.py             Sprint 2 BaseTool stub (preserved for compat).
 """
 
-from app.tools.base_tool import BaseTool, ToolExecutionResult, ToolInput, ToolParameter, ToolResult
+from app.tools.base_tool import (
+    BaseTool,
+    ToolExecutionResult,
+    ToolInput,
+    ToolParameter,
+    ToolResult,
+)
 from app.tools.file_tool import FileTool
 from app.tools.permissions import PermissionDeniedError, ToolPermission
 from app.tools.python_tool import PythonTool

@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 from app.core.logging import get_logger
 
 if TYPE_CHECKING:
-    from app.knowledge.store import MemoryRecord, MemoryStore
+    from app.knowledge.store import MemoryRecord
 
 logger = get_logger(__name__)
 
@@ -42,6 +42,7 @@ _STOP_WORDS = frozenset(
 
 # ── Tokeniser ─────────────────────────────────────────────────────────────────
 
+
 def _tokenise(text: str) -> list[str]:
     """Lowercase, strip punctuation, remove stop words, return token list."""
     tokens = re.findall(r"[a-z0-9_]+", text.lower())
@@ -49,6 +50,7 @@ def _tokenise(text: str) -> list[str]:
 
 
 # ── MemoryIndexer ─────────────────────────────────────────────────────────────
+
 
 class MemoryIndexer:
     """Builds and queries a TF-IDF index over MemoryRecord text fields.
@@ -59,7 +61,7 @@ class MemoryIndexer:
 
     def __init__(self) -> None:
         # memory_id → Counter of term frequencies (normalised)
-        self._tf:  dict[str, dict[str, float]] = {}
+        self._tf: dict[str, dict[str, float]] = {}
         # term → set of memory_ids containing that term
         self._idf: dict[str, float] = {}
         # all memory ids in index
@@ -68,9 +70,11 @@ class MemoryIndexer:
 
     # ── Public ────────────────────────────────────────────────────────────────
 
-    def index_record(self, record: "MemoryRecord") -> None:
+    def index_record(self, record: MemoryRecord) -> None:
         """Add or update a single record in the index."""
-        text = f"{record.title} {record.summary} {record.content} {' '.join(record.tags)}"
+        text = (
+            f"{record.title} {record.summary} {record.content} {' '.join(record.tags)}"
+        )
         tokens = _tokenise(text)
         if not tokens:
             return
@@ -89,7 +93,7 @@ class MemoryIndexer:
         self._doc_ids.discard(memory_id)
         self._dirty = True
 
-    def rebuild(self, records: "list[MemoryRecord]") -> None:
+    def rebuild(self, records: list[MemoryRecord]) -> None:
         """Rebuild the full index from a list of records."""
         self._tf.clear()
         self._doc_ids.clear()
@@ -149,10 +153,7 @@ class MemoryIndexer:
             return {}
         q_count = Counter(q_tokens)
         total_q = len(q_tokens)
-        return {
-            t: (c / total_q) * self._idf.get(t, 0.0)
-            for t, c in q_count.items()
-        }
+        return {t: (c / total_q) * self._idf.get(t, 0.0) for t, c in q_count.items()}
 
     # ── Private ───────────────────────────────────────────────────────────────
 
@@ -167,8 +168,7 @@ class MemoryIndexer:
             for term in doc_tf:
                 df[term] += 1
         self._idf = {
-            term: math.log((n + 1) / (count + 1)) + 1.0
-            for term, count in df.items()
+            term: math.log((n + 1) / (count + 1)) + 1.0 for term, count in df.items()
         }
 
     @staticmethod
@@ -177,7 +177,7 @@ class MemoryIndexer:
         common = set(vec_a) & set(vec_b)
         if not common:
             return 0.0
-        dot   = sum(vec_a[t] * vec_b.get(t, 0.0) for t in common)
+        dot = sum(vec_a[t] * vec_b.get(t, 0.0) for t in common)
         mag_a = math.sqrt(sum(v * v for v in vec_a.values()))
         mag_b = math.sqrt(sum(v * v for v in vec_b.values()))
         if mag_a == 0 or mag_b == 0:

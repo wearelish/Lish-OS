@@ -102,7 +102,9 @@ class WorkflowBuilder:
             :class:`~app.workflows.workflow_executor.WorkflowExecutor`.
         """
         if not candidates:
-            logger.debug("workflow_builder: no candidates, returning empty plan", task=task[:80])
+            logger.debug(
+                "workflow_builder: no candidates, returning empty plan", task=task[:80]
+            )
             return WorkflowPlan(task=task, metadata=metadata or {})
 
         step_params = step_params or {}
@@ -171,8 +173,7 @@ class WorkflowBuilder:
                 "matched_keywords": candidate.matched_keywords,
                 "matched_capabilities": candidate.matched_capabilities,
                 "score_breakdown": {
-                    k: round(v, 4)
-                    for k, v in candidate.score_breakdown.items()
+                    k: round(v, 4) for k, v in candidate.score_breakdown.items()
                 },
             },
         )
@@ -216,7 +217,9 @@ class WorkflowBuilder:
             wave_steps: list[WorkflowStep] = []
             for candidate in wave_candidates:
                 step = self._make_step(
-                    candidate, step_params, step_policies,
+                    candidate,
+                    step_params,
+                    step_policies,
                     dependencies=list(prev_wave_ids),
                 )
                 wave_steps.append(step)
@@ -247,7 +250,9 @@ class WorkflowBuilder:
 
         for candidate in candidates:
             step = self._make_step(
-                candidate, step_params, step_policies,
+                candidate,
+                step_params,
+                step_policies,
                 dependencies=[prev_id] if prev_id else [],
             )
             all_steps.append(step)

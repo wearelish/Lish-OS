@@ -28,42 +28,78 @@ logger = get_logger(__name__)
 # Patterns are matched case-insensitively.
 
 _LAYER_RULES: list[tuple[str, list[str], list[str], list[str]]] = [
-    ("controllers", ["controller", "controllers", "handlers", "handler"],
-     ["controller.py", "handler.py", "handlers.py"],
-     ["/controllers/", "/handlers/"]),
-    ("routes",      ["routes", "routers", "router"],
-     ["routes.py", "router.py", "routing.py"],
-     ["/routes/", "/routers/"]),
-    ("services",    ["service", "services"],
-     ["service.py", "services.py"],
-     ["/services/"]),
-    ("repositories",["repository", "repositories", "repo"],
-     ["repository.py", "repositories.py", "repo.py"],
-     ["/repositories/", "/repo/"]),
-    ("models",      ["model", "models", "entities", "entity"],
-     ["model.py", "models.py", "entities.py"],
-     ["/models/", "/entities/"]),
-    ("schemas",     ["schema", "schemas", "dto", "dtos"],
-     ["schema.py", "schemas.py", "dto.py"],
-     ["/schemas/", "/dto/"]),
-    ("middleware",  ["middleware", "middlewares"],
-     ["middleware.py", "middlewares.py"],
-     ["/middleware/", "/middlewares/"]),
-    ("workers",     ["worker", "workers", "task", "tasks", "jobs", "job"],
-     ["worker.py", "workers.py", "tasks.py", "jobs.py", "celery.py"],
-     ["/workers/", "/tasks/", "/jobs/"]),
-    ("utilities",   ["util", "utils", "helper", "helpers", "lib", "libs"],
-     ["utils.py", "helpers.py", "util.py", "helper.py"],
-     ["/utils/", "/helpers/", "/lib/", "/libs/"]),
-    ("config",      ["config", "configuration", "settings"],
-     ["config.py", "settings.py", "configuration.py"],
-     ["/config/", "/settings/"]),
-    ("migrations",  ["migration", "migrations", "alembic/versions"],
-     ["migration.py"],
-     ["/migrations/", "/alembic/"]),
-    ("tests",       ["test", "tests", "spec", "specs", "__tests__"],
-     [],
-     ["/tests/", "/test/", "/__tests__/", "/spec/"]),
+    (
+        "controllers",
+        ["controller", "controllers", "handlers", "handler"],
+        ["controller.py", "handler.py", "handlers.py"],
+        ["/controllers/", "/handlers/"],
+    ),
+    (
+        "routes",
+        ["routes", "routers", "router"],
+        ["routes.py", "router.py", "routing.py"],
+        ["/routes/", "/routers/"],
+    ),
+    (
+        "services",
+        ["service", "services"],
+        ["service.py", "services.py"],
+        ["/services/"],
+    ),
+    (
+        "repositories",
+        ["repository", "repositories", "repo"],
+        ["repository.py", "repositories.py", "repo.py"],
+        ["/repositories/", "/repo/"],
+    ),
+    (
+        "models",
+        ["model", "models", "entities", "entity"],
+        ["model.py", "models.py", "entities.py"],
+        ["/models/", "/entities/"],
+    ),
+    (
+        "schemas",
+        ["schema", "schemas", "dto", "dtos"],
+        ["schema.py", "schemas.py", "dto.py"],
+        ["/schemas/", "/dto/"],
+    ),
+    (
+        "middleware",
+        ["middleware", "middlewares"],
+        ["middleware.py", "middlewares.py"],
+        ["/middleware/", "/middlewares/"],
+    ),
+    (
+        "workers",
+        ["worker", "workers", "task", "tasks", "jobs", "job"],
+        ["worker.py", "workers.py", "tasks.py", "jobs.py", "celery.py"],
+        ["/workers/", "/tasks/", "/jobs/"],
+    ),
+    (
+        "utilities",
+        ["util", "utils", "helper", "helpers", "lib", "libs"],
+        ["utils.py", "helpers.py", "util.py", "helper.py"],
+        ["/utils/", "/helpers/", "/lib/", "/libs/"],
+    ),
+    (
+        "config",
+        ["config", "configuration", "settings"],
+        ["config.py", "settings.py", "configuration.py"],
+        ["/config/", "/settings/"],
+    ),
+    (
+        "migrations",
+        ["migration", "migrations", "alembic/versions"],
+        ["migration.py"],
+        ["/migrations/", "/alembic/"],
+    ),
+    (
+        "tests",
+        ["test", "tests", "spec", "specs", "__tests__"],
+        [],
+        ["/tests/", "/test/", "/__tests__/", "/spec/"],
+    ),
 ]
 
 # ── API route detection patterns ──────────────────────────────────────────────
@@ -71,51 +107,96 @@ _LAYER_RULES: list[tuple[str, list[str], list[str], list[str]]] = [
 # (framework, method_group_regex, path_group_regex)
 _ROUTE_PATTERNS: list[tuple[str, str, str]] = [
     # FastAPI / Starlette: @router.get("/path")
-    ("FastAPI", r"@(?:router|app)\.(get|post|put|delete|patch|options|head)\s*\(", r'[\'"]([/\w{}\-_?&=]+)[\'"]'),
+    (
+        "FastAPI",
+        r"@(?:router|app)\.(get|post|put|delete|patch|options|head)\s*\(",
+        r'[\'"]([/\w{}\-_?&=]+)[\'"]',
+    ),
     # Flask: @app.route("/path", methods=["GET"])
-    ("Flask",   r"@(?:app|blueprint|bp)\.route\s*\(", r'[\'"]([/\w{}\-_?&=]+)[\'"]'),
+    ("Flask", r"@(?:app|blueprint|bp)\.route\s*\(", r'[\'"]([/\w{}\-_?&=]+)[\'"]'),
     # Express: app.get('/path', ...)
-    ("Express", r"(?:app|router)\.(get|post|put|delete|patch)\s*\(", r'[\'"`]([/\w{}\-_:?&=]+)[\'"`]'),
+    (
+        "Express",
+        r"(?:app|router)\.(get|post|put|delete|patch)\s*\(",
+        r'[\'"`]([/\w{}\-_:?&=]+)[\'"`]',
+    ),
     # Django urls.py: path('route/', view)
-    ("Django",  r"(?:path|re_path|url)\s*\(", r'[\'"]([/\w{}\-_?&=^$*+\\().]+)[\'"]'),
+    ("Django", r"(?:path|re_path|url)\s*\(", r'[\'"]([/\w{}\-_?&=^$*+\\().]+)[\'"]'),
 ]
 
 # ── Database detection ────────────────────────────────────────────────────────
 
 _DB_SIGNALS: list[tuple[str, str, str, list[str]]] = [
     # (db_name, db_type, detected_via_hint, [pattern_regexes_on_file_content_or_paths])
-    ("PostgreSQL", "relational", "import/config",
-     [r"\bpsycopg2\b", r"\bpg8000\b", r"\basyncpg\b", r"\bpostgres\b",
-      r"POSTGRES", r'"dialect":\s*"postgresql"', r"postgresql\+"]),
-    ("MySQL",      "relational", "import/config",
-     [r"\bmysql\b", r"\bMySQLdb\b", r"\baiomysql\b", r"mysql\+"]),
-    ("SQLite",     "relational", "import/config",
-     [r"\bsqlite3\b", r"sqlite:///", r'"dialect":\s*"sqlite"']),
-    ("MongoDB",    "document",   "import/config",
-     [r"\bpymongo\b", r"\bmotor\b", r"\bmongoengine\b", r"\bmongoose\b",
-      r"mongodb://"]),
-    ("Redis",      "cache",      "import/config",
-     [r"\bredis\b", r"\baioredis\b", r"\bredis-py\b", r"redis://"]),
-    ("Elasticsearch", "search",  "import/config",
-     [r"\belasticsearch\b", r"\bopensearch\b"]),
-    ("Qdrant",     "vector",     "import/config",
-     [r"\bqdrant\b"]),
-    ("Pinecone",   "vector",     "import/config",
-     [r"\bpinecone\b"]),
-    ("Chroma",     "vector",     "import/config",
-     [r"\bchromad\b", r"\bchroma\b"]),
-    ("Weaviate",   "vector",     "import/config",
-     [r"\bweaviate\b"]),
-    ("Cassandra",  "wide-column","import/config",
-     [r"\bcassandra\b"]),
-    ("DynamoDB",   "document",   "import/config",
-     [r"\bdynamodb\b"]),
-    ("S3",         "object-store","import/config",
-     [r"\bboto3\b", r"\bs3://", r"\baws_s3\b"]),
-    ("Kafka",      "message-queue","import/config",
-     [r"\bkafka\b", r"\bconfluent_kafka\b", r"\baiokafka\b"]),
-    ("RabbitMQ",   "message-queue","import/config",
-     [r"\bpika\b", r"\baio-pika\b", r"\bamqp\b"]),
+    (
+        "PostgreSQL",
+        "relational",
+        "import/config",
+        [
+            r"\bpsycopg2\b",
+            r"\bpg8000\b",
+            r"\basyncpg\b",
+            r"\bpostgres\b",
+            r"POSTGRES",
+            r'"dialect":\s*"postgresql"',
+            r"postgresql\+",
+        ],
+    ),
+    (
+        "MySQL",
+        "relational",
+        "import/config",
+        [r"\bmysql\b", r"\bMySQLdb\b", r"\baiomysql\b", r"mysql\+"],
+    ),
+    (
+        "SQLite",
+        "relational",
+        "import/config",
+        [r"\bsqlite3\b", r"sqlite:///", r'"dialect":\s*"sqlite"'],
+    ),
+    (
+        "MongoDB",
+        "document",
+        "import/config",
+        [
+            r"\bpymongo\b",
+            r"\bmotor\b",
+            r"\bmongoengine\b",
+            r"\bmongoose\b",
+            r"mongodb://",
+        ],
+    ),
+    (
+        "Redis",
+        "cache",
+        "import/config",
+        [r"\bredis\b", r"\baioredis\b", r"\bredis-py\b", r"redis://"],
+    ),
+    (
+        "Elasticsearch",
+        "search",
+        "import/config",
+        [r"\belasticsearch\b", r"\bopensearch\b"],
+    ),
+    ("Qdrant", "vector", "import/config", [r"\bqdrant\b"]),
+    ("Pinecone", "vector", "import/config", [r"\bpinecone\b"]),
+    ("Chroma", "vector", "import/config", [r"\bchromad\b", r"\bchroma\b"]),
+    ("Weaviate", "vector", "import/config", [r"\bweaviate\b"]),
+    ("Cassandra", "wide-column", "import/config", [r"\bcassandra\b"]),
+    ("DynamoDB", "document", "import/config", [r"\bdynamodb\b"]),
+    ("S3", "object-store", "import/config", [r"\bboto3\b", r"\bs3://", r"\baws_s3\b"]),
+    (
+        "Kafka",
+        "message-queue",
+        "import/config",
+        [r"\bkafka\b", r"\bconfluent_kafka\b", r"\baiokafka\b"],
+    ),
+    (
+        "RabbitMQ",
+        "message-queue",
+        "import/config",
+        [r"\bpika\b", r"\baio-pika\b", r"\bamqp\b"],
+    ),
 ]
 
 
@@ -226,13 +307,15 @@ class ArchitectureAnalyzer:
                     if key in seen:
                         continue
                     seen.add(key)
-                    routes.append({
-                        "method": method_str.upper(),
-                        "path": path_str,
-                        "file_path": rel_path,
-                        "line_no": i + 1,
-                        "framework": framework,
-                    })
+                    routes.append(
+                        {
+                            "method": method_str.upper(),
+                            "path": path_str,
+                            "file_path": rel_path,
+                            "line_no": i + 1,
+                            "framework": framework,
+                        }
+                    )
 
         logger.debug("architecture_analyzer: routes detected", count=len(routes))
         return routes

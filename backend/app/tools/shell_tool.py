@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import asyncio
 import shlex
-import subprocess
 import time
 from typing import Any
 
@@ -36,14 +35,32 @@ logger = get_logger(__name__)
 
 # ── Security ──────────────────────────────────────────────────────────────────
 
-_BLOCKED_COMMANDS: frozenset[str] = frozenset({
-    "sudo", "su", "doas", "pkexec",
-    "passwd", "adduser", "useradd", "userdel", "usermod",
-    "shutdown", "reboot", "halt", "poweroff", "init",
-    "mkfs", "fdisk", "parted", "dd",
-    "iptables", "ip6tables", "ufw",
-    "nohup",
-})
+_BLOCKED_COMMANDS: frozenset[str] = frozenset(
+    {
+        "sudo",
+        "su",
+        "doas",
+        "pkexec",
+        "passwd",
+        "adduser",
+        "useradd",
+        "userdel",
+        "usermod",
+        "shutdown",
+        "reboot",
+        "halt",
+        "poweroff",
+        "init",
+        "mkfs",
+        "fdisk",
+        "parted",
+        "dd",
+        "iptables",
+        "ip6tables",
+        "ufw",
+        "nohup",
+    }
+)
 
 _DEFAULT_TIMEOUT: int = 30
 _MAX_TIMEOUT: int = 300
@@ -161,7 +178,7 @@ class ShellTool(BaseTool):
             stdout_bytes, stderr_bytes = await asyncio.wait_for(
                 proc.communicate(), timeout=timeout
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             duration_ms = (time.monotonic() - t0) * 1000
             logger.warning(
                 "shell_tool: timeout",

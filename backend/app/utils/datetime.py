@@ -5,7 +5,7 @@ enforce that convention and avoid scattered ``datetime.utcnow()`` calls
 (which return naive datetimes and are deprecated in Python 3.12+).
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 def utcnow() -> datetime:
@@ -17,7 +17,7 @@ def utcnow() -> datetime:
     Returns:
         Timezone-aware ``datetime`` in UTC.
     """
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def utc_timestamp() -> float:
@@ -26,7 +26,7 @@ def utc_timestamp() -> float:
     Returns:
         Seconds since the UNIX epoch as a float.
     """
-    return datetime.now(timezone.utc).timestamp()
+    return datetime.now(UTC).timestamp()
 
 
 def ensure_utc(dt: datetime) -> datetime:
@@ -43,5 +43,5 @@ def ensure_utc(dt: datetime) -> datetime:
         A timezone-aware UTC ``datetime``.
     """
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)

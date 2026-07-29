@@ -38,6 +38,7 @@ Health / regression
   - existing BaseEmployee lifecycle unaffected (init/start/stop/run)
   - TaskResult.metadata preserved when no tool calls made
 """
+
 from __future__ import annotations
 
 import uuid
@@ -46,17 +47,15 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.employees.aggregator import AggregatedResult, ResultAggregator, TaskOutput
+from app.employees.aggregator import ResultAggregator, TaskOutput
 from app.employees.base_employee import (
     BaseEmployee,
     EmployeeConfig,
     TaskContext,
     TaskResult,
 )
-from app.tools.base_tool import ToolExecutionResult, ToolInput, ToolResult
-from app.tools.permissions import ToolPermission
+from app.tools.base_tool import ToolExecutionResult
 from app.tools.tool_manager import ToolManager
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
@@ -74,7 +73,9 @@ class SimpleEmployee(BaseEmployee):
     description = "Test employee"
     capabilities = []
 
-    def __init__(self, config: EmployeeConfig, tools=None, tool_to_call: str | None = None, **kw):
+    def __init__(
+        self, config: EmployeeConfig, tools=None, tool_to_call: str | None = None, **kw
+    ):
         super().__init__(config, tools=tools, **kw)
         self._tool_to_call = tool_to_call
 
@@ -82,10 +83,12 @@ class SimpleEmployee(BaseEmployee):
         if self._tool_to_call:
             result = await self.execute_tool(
                 self._tool_to_call,
-                {"command": "echo hello", "code": "print('hi')",
-                 "operation": "exists", "path": "test.txt"}.get(
-                    self._tool_to_call, {}
-                ),
+                {
+                    "command": "echo hello",
+                    "code": "print('hi')",
+                    "operation": "exists",
+                    "path": "test.txt",
+                }.get(self._tool_to_call, {}),
                 ctx=ctx,
             )
             return TaskResult(
@@ -103,7 +106,9 @@ class MultiToolEmployee(BaseEmployee):
     description = "Calls two tools"
     capabilities = []
 
-    def __init__(self, config: EmployeeConfig, tools=None, tool_names: list[str] | None = None):
+    def __init__(
+        self, config: EmployeeConfig, tools=None, tool_names: list[str] | None = None
+    ):
         super().__init__(config, tools=tools)
         self._tool_names = tool_names or []
 
@@ -240,8 +245,9 @@ async def test_execute_tool_no_tool_manager_returns_error() -> None:
 
 
 async def test_execute_tool_not_registered_returns_not_found() -> None:
-    mgr = _mock_tool_manager("ghost", success=False,
-                              error="Tool 'ghost' is not registered.")
+    mgr = _mock_tool_manager(
+        "ghost", success=False, error="Tool 'ghost' is not registered."
+    )
     emp = SimpleEmployee(_config(), tools=mgr)
     await emp.initialize()
     result = await emp.execute_tool("ghost", {})
@@ -249,8 +255,9 @@ async def test_execute_tool_not_registered_returns_not_found() -> None:
 
 
 async def test_execute_tool_permission_denied_by_manager() -> None:
-    mgr = _mock_tool_manager("shell", success=False,
-                              error="Permission denied", permission_denied=True)
+    mgr = _mock_tool_manager(
+        "shell", success=False, error="Permission denied", permission_denied=True
+    )
     emp = SimpleEmployee(_config(), tools=mgr)
     await emp.initialize()
     result = await emp.execute_tool("shell", {}, ctx=TaskContext(instruction="t"))
@@ -285,14 +292,26 @@ async def test_execute_tool_appends_to_execution_log() -> None:
 
 async def test_multiple_tool_calls_all_recorded() -> None:
     mgr = MagicMock(spec=ToolManager)
-    mgr.execute_tool = AsyncMock(side_effect=[
-        ToolExecutionResult(tool_name="shell", employee_type="test_worker",
-                            success=True, output="a", error=None,
-                            execution_time_ms=5.0),
-        ToolExecutionResult(tool_name="python", employee_type="test_worker",
-                            success=True, output="b", error=None,
-                            execution_time_ms=8.0),
-    ])
+    mgr.execute_tool = AsyncMock(
+        side_effect=[
+            ToolExecutionResult(
+                tool_name="shell",
+                employee_type="test_worker",
+                success=True,
+                output="a",
+                error=None,
+                execution_time_ms=5.0,
+            ),
+            ToolExecutionResult(
+                tool_name="python",
+                employee_type="test_worker",
+                success=True,
+                output="b",
+                error=None,
+                execution_time_ms=8.0,
+            ),
+        ]
+    )
     emp = MultiToolEmployee(_config(), tools=mgr, tool_names=["shell", "python"])
     await emp.initialize()
     await emp.run("task", tools_allowed=[])
@@ -355,10 +374,12 @@ def test_build_tool_stats_single_success() -> None:
 
 
 def test_build_tool_stats_mixed_success_failure() -> None:
-    task_out = _make_task_output(tool_executions=[
-        _exec_record("shell", True, 10.0),
-        _exec_record("python", False, 5.0),
-    ])
+    task_out = _make_task_output(
+        tool_executions=[
+            _exec_record("shell", True, 10.0),
+            _exec_record("python", False, 5.0),
+        ]
+    )
     stats = ResultAggregator._build_tool_stats([task_out])
     assert stats["tool_execution_count"] == 2
     assert stats["tool_success_count"] == 1
@@ -402,9 +423,7 @@ def test_aggregated_result_metadata_contains_tool_stats() -> None:
     mock_result.error = None
     mock_result.duration_ms = 100.0
     mock_result.retries = 0
-    mock_result.metadata = {
-        "tool_executions": [_exec_record("shell", True, 15.0)]
-    }
+    mock_result.metadata = {"tool_executions": [_exec_record("shell", True, 15.0)]}
     exec_summary.results = [mock_result]
 
     result = agg.aggregate(exec_summary, plan_goal="test goal")
@@ -500,7 +519,6 @@ async def test_employee_calls_python_tool_stdout_propagated() -> None:
 
 
 async def test_employee_calls_file_tool_write_read(tmp_path) -> None:
-    from pathlib import Path
     from app.tools.file_tool import FileTool
 
     ws = tmp_path / "ws"
@@ -595,6 +613,7 @@ async def test_existing_lifecycle_unaffected() -> None:
 
 async def test_existing_task_result_metadata_preserved() -> None:
     """Custom metadata set in _execute() is not overwritten by tool logic."""
+
     class MetaEmployee(BaseEmployee):
         employee_type = "meta_worker"
         description = ""

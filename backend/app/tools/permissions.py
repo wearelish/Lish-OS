@@ -25,7 +25,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-
 # ── Error ─────────────────────────────────────────────────────────────────────
 
 
@@ -105,7 +104,10 @@ class ToolPermission:
             )
 
         # Allow-list check (empty allow list = allow all)
-        if self.allowed_employee_types and employee_type not in self.allowed_employee_types:
+        if (
+            self.allowed_employee_types
+            and employee_type not in self.allowed_employee_types
+        ):
             raise PermissionDeniedError(
                 tool_name=self.tool_name,
                 employee_type=employee_type,

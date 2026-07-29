@@ -95,7 +95,9 @@ class ToolRegistry:
             KeyError: If the tool is not registered.
         """
         if name not in self._tools:
-            raise KeyError(f"Tool '{name}' is not registered in registry '{self._name}'.")
+            raise KeyError(
+                f"Tool '{name}' is not registered in registry '{self._name}'."
+            )
         self._deindex(name)
         del self._tools[name]
         logger.info("tool removed", tool=name, registry=self._name)
@@ -173,7 +175,7 @@ class ToolRegistry:
         """Return all registered tools."""
         return list(self._tools.values())
 
-    def capabilities(self) -> list["ToolCapability"]:
+    def capabilities(self) -> list[ToolCapability]:
         """Return a :class:`~app.tools.tool_capability.ToolCapability` for every
         registered tool.
 
@@ -191,6 +193,7 @@ class ToolRegistry:
             OutputType,
             ToolCapability,
         )
+
         result: list[ToolCapability] = []
         for tool in self._tools.values():
             # Prefer an explicitly declared capability attribute
@@ -214,7 +217,7 @@ class ToolRegistry:
                 )
         return result
 
-    def capability_for(self, name: str) -> "ToolCapability":
+    def capability_for(self, name: str) -> ToolCapability:
         """Return the :class:`~app.tools.tool_capability.ToolCapability` for a
         specific tool.
 

@@ -149,9 +149,7 @@ class DependencyAnalyzer:
             self._extract_go_imports(text, result)
         return result
 
-    def _extract_py_imports(
-        self, text: str, result: _ImportSet, rel_path: str
-    ) -> None:
+    def _extract_py_imports(self, text: str, result: _ImportSet, rel_path: str) -> None:
         for m in _PY_IMPORT_RE.finditer(text):
             pkg = (m.group(1) or m.group(2) or "").strip()
             if not pkg:
@@ -167,9 +165,7 @@ class DependencyAnalyzer:
                     result.external.append(top)
 
     @staticmethod
-    def _extract_ts_imports(
-        text: str, result: _ImportSet, rel_path: str
-    ) -> None:
+    def _extract_ts_imports(text: str, result: _ImportSet, rel_path: str) -> None:
         for m in _TS_IMPORT_RE.finditer(text):
             pkg = (m.group(1) or m.group(2) or "").strip()
             if not pkg:
@@ -195,7 +191,9 @@ class DependencyAnalyzer:
                 for m in _GO_IMPORT_RE.finditer(line):
                     pkg = m.group(1)
                     if "/" in pkg:
-                        result.external.append(pkg.split("/")[0] + "/" + pkg.split("/")[1])
+                        result.external.append(
+                            pkg.split("/")[0] + "/" + pkg.split("/")[1]
+                        )
                     else:
                         result.external.append(pkg)
 

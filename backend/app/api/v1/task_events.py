@@ -36,23 +36,23 @@ TASK_COMPLETED  TASK_FAILED
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 # ── Event type constants ──────────────────────────────────────────────────────
 
-TASK_CREATED          = "task_created"
-PLANNING_STARTED      = "planning_started"
-PLANNING_FINISHED     = "planning_finished"
-WORKFLOW_BUILT        = "workflow_built"
-EMPLOYEE_ASSIGNED     = "employee_assigned"
-TOOL_SELECTED         = "tool_selected"
-TOOL_STARTED          = "tool_started"
-TOOL_FINISHED         = "tool_finished"
-AGGREGATION_STARTED   = "aggregation_started"
-AGGREGATION_FINISHED  = "aggregation_finished"
-TASK_COMPLETED        = "task_completed"
-TASK_FAILED           = "task_failed"
+TASK_CREATED = "task_created"
+PLANNING_STARTED = "planning_started"
+PLANNING_FINISHED = "planning_finished"
+WORKFLOW_BUILT = "workflow_built"
+EMPLOYEE_ASSIGNED = "employee_assigned"
+TOOL_SELECTED = "tool_selected"
+TOOL_STARTED = "tool_started"
+TOOL_FINISHED = "tool_finished"
+AGGREGATION_STARTED = "aggregation_started"
+AGGREGATION_FINISHED = "aggregation_finished"
+TASK_COMPLETED = "task_completed"
+TASK_FAILED = "task_failed"
 
 # Sentinel – SSE generator closes on this
 _DONE_SENTINEL: dict[str, Any] = {"event": "__done__"}
@@ -60,39 +60,40 @@ _DONE_SENTINEL: dict[str, Any] = {"event": "__done__"}
 # ── Stage labels ──────────────────────────────────────────────────────────────
 
 _TYPE_TO_STAGE: dict[str, str] = {
-    TASK_CREATED:         "planning",
-    PLANNING_STARTED:     "planning",
-    PLANNING_FINISHED:    "tool_selection",
-    WORKFLOW_BUILT:       "tool_selection",
-    EMPLOYEE_ASSIGNED:    "dispatch",
-    TOOL_SELECTED:        "dispatch",
-    TOOL_STARTED:         "executing",
-    TOOL_FINISHED:        "executing",
-    AGGREGATION_STARTED:  "aggregation",
+    TASK_CREATED: "planning",
+    PLANNING_STARTED: "planning",
+    PLANNING_FINISHED: "tool_selection",
+    WORKFLOW_BUILT: "tool_selection",
+    EMPLOYEE_ASSIGNED: "dispatch",
+    TOOL_SELECTED: "dispatch",
+    TOOL_STARTED: "executing",
+    TOOL_FINISHED: "executing",
+    AGGREGATION_STARTED: "aggregation",
     AGGREGATION_FINISHED: "aggregation",
-    TASK_COMPLETED:       "done",
-    TASK_FAILED:          "error",
+    TASK_COMPLETED: "done",
+    TASK_FAILED: "error",
 }
 
 # ── Human-readable labels ─────────────────────────────────────────────────────
 
 _TYPE_TO_LABEL: dict[str, str] = {
-    TASK_CREATED:         "Task Created",
-    PLANNING_STARTED:     "Planning Started",
-    PLANNING_FINISHED:    "Planning Finished",
-    WORKFLOW_BUILT:       "Workflow Built",
-    EMPLOYEE_ASSIGNED:    "Employee Assigned",
-    TOOL_SELECTED:        "Tool Selected",
-    TOOL_STARTED:         "Tool Started",
-    TOOL_FINISHED:        "Tool Finished",
-    AGGREGATION_STARTED:  "Aggregation Started",
+    TASK_CREATED: "Task Created",
+    PLANNING_STARTED: "Planning Started",
+    PLANNING_FINISHED: "Planning Finished",
+    WORKFLOW_BUILT: "Workflow Built",
+    EMPLOYEE_ASSIGNED: "Employee Assigned",
+    TOOL_SELECTED: "Tool Selected",
+    TOOL_STARTED: "Tool Started",
+    TOOL_FINISHED: "Tool Finished",
+    AGGREGATION_STARTED: "Aggregation Started",
     AGGREGATION_FINISHED: "Aggregation Finished",
-    TASK_COMPLETED:       "Completed",
-    TASK_FAILED:          "Failed",
+    TASK_COMPLETED: "Completed",
+    TASK_FAILED: "Failed",
 }
 
 
 # ── TaskEventBus ──────────────────────────────────────────────────────────────
+
 
 class TaskEventBus:
     """Per-task event queue.  Thread-safe within a single asyncio event loop.
@@ -125,11 +126,11 @@ class TaskEventBus:
             The event dict that was queued.
         """
         event: dict[str, Any] = {
-            "ts":       datetime.now(timezone.utc).isoformat(),
-            "type":     event_type,
-            "event":    _TYPE_TO_LABEL.get(event_type, event_type),
-            "detail":   detail,
-            "stage":    _TYPE_TO_STAGE.get(event_type, "executing"),
+            "ts": datetime.now(UTC).isoformat(),
+            "type": event_type,
+            "event": _TYPE_TO_LABEL.get(event_type, event_type),
+            "detail": detail,
+            "stage": _TYPE_TO_STAGE.get(event_type, "executing"),
             "metadata": metadata or {},
         }
         if not self._closed:

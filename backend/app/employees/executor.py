@@ -42,7 +42,7 @@ import asyncio
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Any
 
@@ -56,7 +56,7 @@ logger = get_logger(__name__)
 
 # Retry defaults
 _DEFAULT_MAX_RETRIES = 2
-_DEFAULT_RETRY_DELAY = 1.0   # seconds; doubles each attempt
+_DEFAULT_RETRY_DELAY = 1.0  # seconds; doubles each attempt
 
 
 # ── Enums ─────────────────────────────────────────────────────────────────────
@@ -153,9 +153,7 @@ class ExecutionResult:
     duration_ms: float = 0.0
     retries: int = 0
     error: ExecutionError | None = None
-    started_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    started_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     completed_at: datetime | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
@@ -189,7 +187,9 @@ class ExecutionResult:
             "retries": self.retries,
             "error": self.error.to_dict() if self.error else None,
             "started_at": self.started_at.isoformat(),
-            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "completed_at": self.completed_at.isoformat()
+            if self.completed_at
+            else None,
             "metadata": self.metadata,
         }
 
@@ -221,9 +221,7 @@ class ExecutionSummary:
     plan_id: str
     plan_goal: str
     results: list[ExecutionResult] = field(default_factory=list)
-    started_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    started_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     completed_at: datetime | None = None
 
     # ── Derived properties ────────────────────────────────────────────────────
@@ -252,9 +250,7 @@ class ExecutionSummary:
     def is_fully_successful(self) -> bool:
         """``True`` if every task succeeded (no failures or skips)."""
         return (
-            self.failed_count == 0
-            and self.skipped_count == 0
-            and self.total_tasks > 0
+            self.failed_count == 0 and self.skipped_count == 0 and self.total_tasks > 0
         )
 
     @property
@@ -296,7 +292,9 @@ class ExecutionSummary:
             "errors": [e.to_dict() for e in self.errors],
             "results": [r.to_dict() for r in self.results],
             "started_at": self.started_at.isoformat(),
-            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "completed_at": self.completed_at.isoformat()
+            if self.completed_at
+            else None,
         }
 
     def __repr__(self) -> str:
@@ -347,7 +345,7 @@ class TaskExecutor:
 
     def __init__(
         self,
-        employee_manager: "EmployeeManager | None" = None,
+        employee_manager: EmployeeManager | None = None,
         max_retries: int = _DEFAULT_MAX_RETRIES,
         retry_delay: float = _DEFAULT_RETRY_DELAY,
     ) -> None:
@@ -364,7 +362,7 @@ class TaskExecutor:
 
     # ── Dependency injection ──────────────────────────────────────────────────
 
-    def set_employee_manager(self, manager: "EmployeeManager") -> None:
+    def set_employee_manager(self, manager: EmployeeManager) -> None:
         """Inject or replace the EmployeeManager.
 
         Args:
@@ -469,8 +467,12 @@ class TaskExecutor:
                 break
 
             # Separate into DISPATCHED (run in parallel) vs others (skip immediately).
-            to_run = [dr for dr in ready_this_wave if dr.status == DispatchStatus.DISPATCHED]
-            to_skip = [dr for dr in ready_this_wave if dr.status != DispatchStatus.DISPATCHED]
+            to_run = [
+                dr for dr in ready_this_wave if dr.status == DispatchStatus.DISPATCHED
+            ]
+            to_skip = [
+                dr for dr in ready_this_wave if dr.status != DispatchStatus.DISPATCHED
+            ]
 
             # Skip non-dispatched tasks first.
             for dr in to_skip:
@@ -522,7 +524,7 @@ class TaskExecutor:
             for dr in summary.results
             if dr.task_id in ordered_results
         ]
-        exec_summary.completed_at = datetime.now(timezone.utc)
+        exec_summary.completed_at = datetime.now(UTC)
 
         logger.info(
             "execution completed",
@@ -585,7 +587,7 @@ class TaskExecutor:
         instruction = dispatch_result.task_description
         task_id = dispatch_result.task_id
 
-        started_at = datetime.now(timezone.utc)
+        started_at = datetime.now(UTC)
         t0 = time.monotonic()
         self._running_tasks += 1
 
@@ -636,7 +638,7 @@ class TaskExecutor:
                     last_error = exc
                     retries = attempt
                     if attempt < self._max_retries:
-                        delay = self._retry_delay * (2 ** attempt)
+                        delay = self._retry_delay * (2**attempt)
                         logger.warning(
                             "task execution failed, retrying",
                             task_id=task_id,
@@ -678,7 +680,7 @@ class TaskExecutor:
             # task_result is bound here — run() succeeded
             duration_ms = (time.monotonic() - t0) * 1000
             self._running_tasks -= 1
-            completed_at = datetime.now(timezone.utc)
+            completed_at = datetime.now(UTC)
 
             if task_result.success:
                 status = ExecutionStatus.SUCCESS
@@ -758,7 +760,7 @@ class TaskExecutor:
     @staticmethod
     def _make_skipped(dispatch_result: DispatchResult) -> ExecutionResult:
         """Build a SKIPPED ExecutionResult for a non-dispatched task."""
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         reason = (
             dispatch_result.error.message
             if dispatch_result.error
@@ -796,7 +798,7 @@ class TaskExecutor:
         started_at: datetime | None = None,
     ) -> ExecutionResult:
         """Build a FAILED ExecutionResult."""
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         error = ExecutionError(
             code=code,
             message=message,

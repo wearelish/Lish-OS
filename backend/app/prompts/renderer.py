@@ -258,7 +258,4 @@ class PromptRenderer:
         return max(1, len(text) // 4)
 
     def __repr__(self) -> str:
-        return (
-            f"<PromptRenderer "
-            f"templates={len(self._loader.list_registered())}>"
-        )
+        return f"<PromptRenderer templates={len(self._loader.list_registered())}>"

@@ -107,7 +107,7 @@ class PythonTool(BaseTool):
                 stdout_bytes, stderr_bytes = await asyncio.wait_for(
                     proc.communicate(), timeout=timeout
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 duration_ms = (time.monotonic() - t0) * 1000
                 logger.warning(
                     "python_tool: timeout",

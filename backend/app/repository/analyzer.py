@@ -23,7 +23,7 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -66,11 +66,11 @@ class RepositoryAnalyzer:
         self._exclude_dirs = exclude_dirs
         self._max_source_lines = max_source_lines
 
-        self._file_analyzer    = FileAnalyzer(max_file_size_kb, exclude_dirs)
-        self._fw_detector      = FrameworkDetector()
-        self._dep_analyzer     = DependencyAnalyzer()
-        self._arch_analyzer    = ArchitectureAnalyzer()
-        self._summary_gen      = ProjectSummaryGenerator()
+        self._file_analyzer = FileAnalyzer(max_file_size_kb, exclude_dirs)
+        self._fw_detector = FrameworkDetector()
+        self._dep_analyzer = DependencyAnalyzer()
+        self._arch_analyzer = ArchitectureAnalyzer()
+        self._summary_gen = ProjectSummaryGenerator()
 
     # ── Public API ────────────────────────────────────────────────────────────
 
@@ -93,35 +93,35 @@ class RepositoryAnalyzer:
             analysis_id: UUID string — use with ``get()`` to poll results.
         """
         analysis_id = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         _ANALYSES[analysis_id] = {
-            "analysis_id":        analysis_id,
-            "status":             "RUNNING",
-            "path":               path,
-            "project_name":       Path(path).name,
-            "project_type":       "unknown",
-            "created_at":         now,
-            "completed_at":       None,
-            "duration_ms":        0.0,
-            "error":              None,
-            "languages":          [],
-            "primary_language":   "",
-            "frameworks":         [],
-            "databases":          [],
-            "entry_points":       [],
-            "api_routes":         [],
-            "architecture_layers":[],
-            "dependency_graph":   [],
-            "config_files":       [],
-            "ci_cd":              [],
-            "testing":            [],
-            "risks":              [],
-            "total_files":        0,
-            "total_lines":        0,
-            "total_dirs":         0,
-            "health_score":       0,
-            "health_breakdown":   {},
-            "all_file_paths":     [],
+            "analysis_id": analysis_id,
+            "status": "RUNNING",
+            "path": path,
+            "project_name": Path(path).name,
+            "project_type": "unknown",
+            "created_at": now,
+            "completed_at": None,
+            "duration_ms": 0.0,
+            "error": None,
+            "languages": [],
+            "primary_language": "",
+            "frameworks": [],
+            "databases": [],
+            "entry_points": [],
+            "api_routes": [],
+            "architecture_layers": [],
+            "dependency_graph": [],
+            "config_files": [],
+            "ci_cd": [],
+            "testing": [],
+            "risks": [],
+            "total_files": 0,
+            "total_lines": 0,
+            "total_dirs": 0,
+            "health_score": 0,
+            "health_breakdown": {},
+            "all_file_paths": [],
         }
 
         asyncio.create_task(
@@ -173,7 +173,7 @@ class RepositoryAnalyzer:
             )
             elapsed = (time.monotonic() - t0) * 1000
             result["duration_ms"] = round(elapsed, 1)
-            result["completed_at"] = datetime.now(timezone.utc).isoformat()
+            result["completed_at"] = datetime.now(UTC).isoformat()
             result["status"] = "COMPLETED"
             record.update(result)
 
@@ -191,7 +191,7 @@ class RepositoryAnalyzer:
             record["status"] = "FAILED"
             record["error"] = str(exc)
             record["duration_ms"] = round(elapsed, 1)
-            record["completed_at"] = datetime.now(timezone.utc).isoformat()
+            record["completed_at"] = datetime.now(UTC).isoformat()
             logger.error(
                 "repository analysis failed",
                 analysis_id=analysis_id,
@@ -233,13 +233,22 @@ class RepositoryAnalyzer:
         source_lines: dict[str, list[str]] = {}
         for finfo in scan.files:
             if finfo.language in (
-                "Python", "TypeScript", "JavaScript", "Go",
-                "Rust", "Java", "Kotlin", "PHP", "Ruby",
+                "Python",
+                "TypeScript",
+                "JavaScript",
+                "Go",
+                "Rust",
+                "Java",
+                "Kotlin",
+                "PHP",
+                "Ruby",
             ):
                 try:
-                    with open(finfo.absolute_path, encoding="utf-8", errors="ignore") as fh:
+                    with open(
+                        finfo.absolute_path, encoding="utf-8", errors="ignore"
+                    ) as fh:
                         source_lines[finfo.path] = [
-                            l.rstrip() for l in fh.readlines()[:self._max_source_lines]
+                            l.rstrip() for l in fh.readlines()[: self._max_source_lines]
                         ]
                 except OSError:
                     pass
@@ -268,7 +277,7 @@ class RepositoryAnalyzer:
         # ── Step 5: Architecture analysis ─────────────────────────────────────
         all_file_paths = [f.path for f in scan.files]
         arch_layers = self._arch_analyzer.analyze_layers(all_file_paths)
-        api_routes  = self._arch_analyzer.detect_api_routes(source_lines)
+        api_routes = self._arch_analyzer.detect_api_routes(source_lines)
 
         # ── Step 6: Database detection ────────────────────────────────────────
         env_content = self._read_env_file(root)
@@ -278,26 +287,28 @@ class RepositoryAnalyzer:
         )
 
         # ── Step 7: Config / CI-CD / Testing ─────────────────────────────────
-        config_files = [{"file_path": c.file_path, "config_type": c.config_type}
-                        for c in scan.config_files]
-        ci_cd        = self._build_cicd(scan)
-        testing      = self._build_testing(scan, frameworks)
+        config_files = [
+            {"file_path": c.file_path, "config_type": c.config_type}
+            for c in scan.config_files
+        ]
+        ci_cd = self._build_cicd(scan)
+        testing = self._build_testing(scan, frameworks)
         entry_points = self._build_entry_points(scan)
 
         # ── Step 8: Health scoring & risk detection ───────────────────────────
         partial: dict[str, Any] = {
-            "languages":           lang_list,
-            "frameworks":          frameworks,
-            "databases":           databases,
-            "entry_points":        entry_points,
-            "api_routes":          api_routes,
+            "languages": lang_list,
+            "frameworks": frameworks,
+            "databases": databases,
+            "entry_points": entry_points,
+            "api_routes": api_routes,
             "architecture_layers": arch_layers,
-            "config_files":        config_files,
-            "ci_cd":               ci_cd,
-            "testing":             testing,
-            "total_files":         len(scan.files),
-            "total_lines":         total_lines,
-            "total_dirs":          scan.total_dirs,
+            "config_files": config_files,
+            "ci_cd": ci_cd,
+            "testing": testing,
+            "total_files": len(scan.files),
+            "total_lines": total_lines,
+            "total_dirs": scan.total_dirs,
         }
         risks = self._summary_gen.detect_risks(partial)
         partial["risks"] = risks
@@ -307,13 +318,13 @@ class RepositoryAnalyzer:
 
         return {
             **partial,
-            "project_name":      root.name,
-            "project_type":      project_type,
-            "primary_language":  primary_language,
-            "dependency_graph":  dep_graph,
-            "health_score":      score,
-            "health_breakdown":  breakdown,
-            "all_file_paths":    all_file_paths,
+            "project_name": root.name,
+            "project_type": project_type,
+            "primary_language": primary_language,
+            "dependency_graph": dep_graph,
+            "health_score": score,
+            "health_breakdown": breakdown,
+            "all_file_paths": all_file_paths,
         }
 
     # ── Builder helpers ───────────────────────────────────────────────────────
@@ -327,18 +338,28 @@ class RepositoryAnalyzer:
         result: list[dict[str, Any]] = []
         for lang, stats in lang_stats.items():
             pct = (stats["line_count"] / total_lines * 100) if total_lines else 0.0
-            result.append({
-                "name":        lang,
-                "file_count":  stats["file_count"],
-                "line_count":  stats["line_count"],
-                "percentage":  round(pct, 1),
-                "extensions":  stats.get("extensions", []),
-            })
+            result.append(
+                {
+                    "name": lang,
+                    "file_count": stats["file_count"],
+                    "line_count": stats["line_count"],
+                    "percentage": round(pct, 1),
+                    "extensions": stats.get("extensions", []),
+                }
+            )
         # Sort by line count descending (primary language first)
         result.sort(key=lambda x: x["line_count"], reverse=True)
         # Exclude pure config/doc languages from top-language consideration
-        _NON_PRIMARY = {"YAML", "JSON", "TOML", "Markdown", "reStructuredText",
-                        "Dockerfile", "Makefile", "SQL"}
+        _NON_PRIMARY = {
+            "YAML",
+            "JSON",
+            "TOML",
+            "Markdown",
+            "reStructuredText",
+            "Dockerfile",
+            "Makefile",
+            "SQL",
+        }
         primary_candidates = [l for l in result if l["name"] not in _NON_PRIMARY]
         if primary_candidates:
             # Move the primary candidate to front
@@ -352,19 +373,19 @@ class RepositoryAnalyzer:
         seen: dict[str, dict[str, Any]] = {}
         for cf in scan.ci_cd_files:
             system_map = {
-                "github-actions":  "GitHub Actions",
-                "travis-ci":       "Travis CI",
-                "circleci":        "CircleCI",
-                "jenkins":         "Jenkins",
+                "github-actions": "GitHub Actions",
+                "travis-ci": "Travis CI",
+                "circleci": "CircleCI",
+                "jenkins": "Jenkins",
                 "azure-pipelines": "Azure Pipelines",
-                "bitbucket":       "Bitbucket Pipelines",
+                "bitbucket": "Bitbucket Pipelines",
             }
             system = system_map.get(cf.config_type, cf.config_type)
             if system not in seen:
                 seen[system] = {
-                    "system":    system,
+                    "system": system,
                     "file_path": cf.file_path,
-                    "stages":    [],
+                    "stages": [],
                 }
         return list(seen.values())
 
@@ -388,13 +409,15 @@ class RepositoryAnalyzer:
                     d = "/".join(f.path.replace("\\", "/").split("/")[:-1])
                     if d and d not in test_dirs:
                         test_dirs.append(d)
-            result.append({
-                "framework":        fw["name"],
-                "language":         lang,
-                "config_file":      fw.get("detected_via", ""),
-                "test_directories": test_dirs[:5],
-                "test_file_count":  test_count,
-            })
+            result.append(
+                {
+                    "framework": fw["name"],
+                    "language": lang,
+                    "config_file": fw.get("detected_via", ""),
+                    "test_directories": test_dirs[:5],
+                    "test_file_count": test_count,
+                }
+            )
         return result
 
     @staticmethod
@@ -403,12 +426,14 @@ class RepositoryAnalyzer:
         result: list[dict[str, Any]] = []
         for f in scan.files:
             if f.is_entry_point:
-                result.append({
-                    "file_path":  f.path,
-                    "entry_type": f.entry_type,
-                    "language":   f.language,
-                    "framework":  f.framework_hint,
-                })
+                result.append(
+                    {
+                        "file_path": f.path,
+                        "entry_type": f.entry_type,
+                        "language": f.language,
+                        "framework": f.framework_hint,
+                    }
+                )
         return result
 
     @staticmethod

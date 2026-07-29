@@ -31,37 +31,61 @@ logger = get_logger(__name__)
 
 _EXT_TO_LANGUAGE: dict[str, str] = {
     # Python
-    ".py": "Python", ".pyi": "Python", ".pyw": "Python",
+    ".py": "Python",
+    ".pyi": "Python",
+    ".pyw": "Python",
     # TypeScript / JavaScript
-    ".ts": "TypeScript", ".tsx": "TypeScript",
-    ".js": "JavaScript", ".jsx": "JavaScript", ".mjs": "JavaScript", ".cjs": "JavaScript",
+    ".ts": "TypeScript",
+    ".tsx": "TypeScript",
+    ".js": "JavaScript",
+    ".jsx": "JavaScript",
+    ".mjs": "JavaScript",
+    ".cjs": "JavaScript",
     # Go
     ".go": "Go",
     # Rust
     ".rs": "Rust",
     # Java / Kotlin
-    ".java": "Java", ".kt": "Kotlin", ".kts": "Kotlin",
+    ".java": "Java",
+    ".kt": "Kotlin",
+    ".kts": "Kotlin",
     # C# / C++
-    ".cs": "C#", ".cpp": "C++", ".cc": "C++", ".cxx": "C++",
-    ".c": "C", ".h": "C/C++ Header", ".hpp": "C++ Header",
+    ".cs": "C#",
+    ".cpp": "C++",
+    ".cc": "C++",
+    ".cxx": "C++",
+    ".c": "C",
+    ".h": "C/C++ Header",
+    ".hpp": "C++ Header",
     # PHP
     ".php": "PHP",
     # Ruby
-    ".rb": "Ruby", ".rake": "Ruby",
+    ".rb": "Ruby",
+    ".rake": "Ruby",
     # Swift
     ".swift": "Swift",
     # Shell
-    ".sh": "Shell", ".bash": "Shell", ".zsh": "Shell",
+    ".sh": "Shell",
+    ".bash": "Shell",
+    ".zsh": "Shell",
     # YAML / TOML / JSON
-    ".yaml": "YAML", ".yml": "YAML",
-    ".toml": "TOML", ".json": "JSON",
+    ".yaml": "YAML",
+    ".yml": "YAML",
+    ".toml": "TOML",
+    ".json": "JSON",
     # HTML / CSS
-    ".html": "HTML", ".htm": "HTML",
-    ".css": "CSS", ".scss": "CSS", ".sass": "CSS", ".less": "CSS",
+    ".html": "HTML",
+    ".htm": "HTML",
+    ".css": "CSS",
+    ".scss": "CSS",
+    ".sass": "CSS",
+    ".less": "CSS",
     # SQL
     ".sql": "SQL",
     # Markdown / docs
-    ".md": "Markdown", ".mdx": "Markdown", ".rst": "reStructuredText",
+    ".md": "Markdown",
+    ".mdx": "Markdown",
+    ".rst": "reStructuredText",
     # Docker
     ".dockerfile": "Dockerfile",
 }
@@ -83,90 +107,90 @@ _NAME_TO_LANGUAGE: dict[str, str] = {
 # name_pattern → config_type
 _CONFIG_PATTERNS: list[tuple[str, str]] = [
     # Docker
-    ("dockerfile",                "dockerfile"),
-    ("docker-compose.yml",        "docker-compose"),
-    ("docker-compose.yaml",       "docker-compose"),
-    ("docker-compose.*.yml",      "docker-compose"),
-    ("docker-compose.*.yaml",     "docker-compose"),
+    ("dockerfile", "dockerfile"),
+    ("docker-compose.yml", "docker-compose"),
+    ("docker-compose.yaml", "docker-compose"),
+    ("docker-compose.*.yml", "docker-compose"),
+    ("docker-compose.*.yaml", "docker-compose"),
     # Python
-    ("requirements.txt",          "requirements"),
-    ("requirements*.txt",         "requirements"),
-    ("pyproject.toml",            "pyproject"),
-    ("setup.py",                  "setup-py"),
-    ("setup.cfg",                 "setup-cfg"),
-    ("Pipfile",                   "pipfile"),
-    ("Pipfile.lock",              "pipfile-lock"),
-    ("poetry.lock",               "poetry-lock"),
+    ("requirements.txt", "requirements"),
+    ("requirements*.txt", "requirements"),
+    ("pyproject.toml", "pyproject"),
+    ("setup.py", "setup-py"),
+    ("setup.cfg", "setup-cfg"),
+    ("Pipfile", "pipfile"),
+    ("Pipfile.lock", "pipfile-lock"),
+    ("poetry.lock", "poetry-lock"),
     # Node
-    ("package.json",              "package-json"),
-    ("package-lock.json",         "npm-lock"),
-    ("yarn.lock",                 "yarn-lock"),
-    ("pnpm-lock.yaml",            "pnpm-lock"),
-    (".npmrc",                    "npmrc"),
+    ("package.json", "package-json"),
+    ("package-lock.json", "npm-lock"),
+    ("yarn.lock", "yarn-lock"),
+    ("pnpm-lock.yaml", "pnpm-lock"),
+    (".npmrc", "npmrc"),
     # Rust
-    ("Cargo.toml",                "cargo-toml"),
-    ("Cargo.lock",                "cargo-lock"),
+    ("Cargo.toml", "cargo-toml"),
+    ("Cargo.lock", "cargo-lock"),
     # Go
-    ("go.mod",                    "go-mod"),
-    ("go.sum",                    "go-sum"),
+    ("go.mod", "go-mod"),
+    ("go.sum", "go-sum"),
     # Java / Kotlin
-    ("pom.xml",                   "maven-pom"),
-    ("build.gradle",              "gradle"),
-    ("build.gradle.kts",          "gradle"),
-    ("settings.gradle",           "gradle"),
+    ("pom.xml", "maven-pom"),
+    ("build.gradle", "gradle"),
+    ("build.gradle.kts", "gradle"),
+    ("settings.gradle", "gradle"),
     # Ruby
-    ("Gemfile",                   "gemfile"),
-    ("Gemfile.lock",              "gemfile-lock"),
+    ("Gemfile", "gemfile"),
+    ("Gemfile.lock", "gemfile-lock"),
     # Env / secrets
-    (".env",                      "dotenv"),
-    (".env.example",              "dotenv-example"),
-    (".env.local",                "dotenv"),
-    (".env.development",          "dotenv"),
-    (".env.production",           "dotenv"),
+    (".env", "dotenv"),
+    (".env.example", "dotenv-example"),
+    (".env.local", "dotenv"),
+    (".env.development", "dotenv"),
+    (".env.production", "dotenv"),
     # CI/CD
-    (".travis.yml",               "travis-ci"),
-    ("circle.yml",                "circleci"),
-    (".circleci/config.yml",      "circleci"),
-    ("Jenkinsfile",               "jenkins"),
-    ("azure-pipelines.yml",       "azure-pipelines"),
-    ("bitbucket-pipelines.yml",   "bitbucket"),
+    (".travis.yml", "travis-ci"),
+    ("circle.yml", "circleci"),
+    (".circleci/config.yml", "circleci"),
+    ("Jenkinsfile", "jenkins"),
+    ("azure-pipelines.yml", "azure-pipelines"),
+    ("bitbucket-pipelines.yml", "bitbucket"),
     # Infra
-    ("terraform.tf",              "terraform"),
-    ("main.tf",                   "terraform"),
-    ("ansible.cfg",               "ansible"),
-    ("Vagrantfile",               "vagrant"),
+    ("terraform.tf", "terraform"),
+    ("main.tf", "terraform"),
+    ("ansible.cfg", "ansible"),
+    ("Vagrantfile", "vagrant"),
     # Linting / formatting
-    (".eslintrc",                 "eslint"),
-    (".eslintrc.js",              "eslint"),
-    (".eslintrc.json",            "eslint"),
-    (".prettierrc",               "prettier"),
-    ("prettier.config.js",        "prettier"),
-    (".flake8",                   "flake8"),
-    ("mypy.ini",                  "mypy"),
-    (".mypy.ini",                 "mypy"),
-    ("pylintrc",                  "pylint"),
-    (".pylintrc",                 "pylint"),
+    (".eslintrc", "eslint"),
+    (".eslintrc.js", "eslint"),
+    (".eslintrc.json", "eslint"),
+    (".prettierrc", "prettier"),
+    ("prettier.config.js", "prettier"),
+    (".flake8", "flake8"),
+    ("mypy.ini", "mypy"),
+    (".mypy.ini", "mypy"),
+    ("pylintrc", "pylint"),
+    (".pylintrc", "pylint"),
     # Test
-    ("pytest.ini",                "pytest"),
-    ("jest.config.js",            "jest"),
-    ("jest.config.ts",            "jest"),
-    ("vitest.config.ts",          "vitest"),
+    ("pytest.ini", "pytest"),
+    ("jest.config.js", "jest"),
+    ("jest.config.ts", "jest"),
+    ("vitest.config.ts", "vitest"),
     # TypeScript
-    ("tsconfig.json",             "tsconfig"),
-    ("tsconfig.*.json",           "tsconfig"),
+    ("tsconfig.json", "tsconfig"),
+    ("tsconfig.*.json", "tsconfig"),
     # Next.js / React
-    ("next.config.js",            "next-config"),
-    ("next.config.ts",            "next-config"),
-    ("next.config.mjs",           "next-config"),
-    ("vite.config.ts",            "vite-config"),
-    ("vite.config.js",            "vite-config"),
+    ("next.config.js", "next-config"),
+    ("next.config.ts", "next-config"),
+    ("next.config.mjs", "next-config"),
+    ("vite.config.ts", "vite-config"),
+    ("vite.config.js", "vite-config"),
     # Misc
-    ("Makefile",                  "makefile"),
-    ("makefile",                  "makefile"),
-    (".gitignore",                "gitignore"),
-    (".dockerignore",             "dockerignore"),
-    ("alembic.ini",               "alembic"),
-    ("nginx.conf",                "nginx"),
+    ("Makefile", "makefile"),
+    ("makefile", "makefile"),
+    (".gitignore", "gitignore"),
+    (".dockerignore", "dockerignore"),
+    ("alembic.ini", "alembic"),
+    ("nginx.conf", "nginx"),
 ]
 
 # ── Entry point detection ─────────────────────────────────────────────────────
@@ -174,34 +198,34 @@ _CONFIG_PATTERNS: list[tuple[str, str]] = [
 # (filename_pattern, entry_type, framework_hint)
 _ENTRY_POINT_PATTERNS: list[tuple[str, str, str]] = [
     # Python
-    ("main.py",        "main",    ""),
-    ("app.py",         "app",     ""),
-    ("run.py",         "run",     ""),
-    ("manage.py",      "manage",  "Django"),
-    ("wsgi.py",        "wsgi",    "Django/WSGI"),
-    ("asgi.py",        "asgi",    "ASGI"),
-    ("server.py",      "server",  ""),
-    ("cli.py",         "cli",     ""),
+    ("main.py", "main", ""),
+    ("app.py", "app", ""),
+    ("run.py", "run", ""),
+    ("manage.py", "manage", "Django"),
+    ("wsgi.py", "wsgi", "Django/WSGI"),
+    ("asgi.py", "asgi", "ASGI"),
+    ("server.py", "server", ""),
+    ("cli.py", "cli", ""),
     # Node / TS
-    ("index.ts",       "index",   ""),
-    ("index.js",       "index",   ""),
-    ("server.ts",      "server",  ""),
-    ("server.js",      "server",  ""),
-    ("main.ts",        "main",    ""),
-    ("main.js",        "main",    ""),
-    ("app.ts",         "app",     ""),
-    ("app.js",         "app",     ""),
+    ("index.ts", "index", ""),
+    ("index.js", "index", ""),
+    ("server.ts", "server", ""),
+    ("server.js", "server", ""),
+    ("main.ts", "main", ""),
+    ("main.js", "main", ""),
+    ("app.ts", "app", ""),
+    ("app.js", "app", ""),
     # Next.js
-    ("_app.tsx",       "next-app", "Next.js"),
-    ("_app.ts",        "next-app", "Next.js"),
-    ("layout.tsx",     "next-layout", "Next.js"),
-    ("page.tsx",       "next-page", "Next.js"),
+    ("_app.tsx", "next-app", "Next.js"),
+    ("_app.ts", "next-app", "Next.js"),
+    ("layout.tsx", "next-layout", "Next.js"),
+    ("page.tsx", "next-page", "Next.js"),
     # Go
-    ("main.go",        "main",    "Go"),
+    ("main.go", "main", "Go"),
     # Rust
-    ("main.rs",        "main",    "Rust"),
+    ("main.rs", "main", "Rust"),
     # Java
-    ("Main.java",      "main",    "Java"),
+    ("Main.java", "main", "Java"),
     ("Application.java", "main", "Spring Boot"),
 ]
 
@@ -213,7 +237,7 @@ _GH_ACTIONS_DIR = ".github/workflows"
 class FileInfo:
     """Metadata for a single scanned source file."""
 
-    path: str             # relative path from repo root
+    path: str  # relative path from repo root
     absolute_path: str
     language: str
     line_count: int
@@ -259,9 +283,23 @@ class FileAnalyzer:
         self._max_bytes = max_file_size_kb * 1024
         self._exclude_dirs: set[str] = set(
             exclude_dirs
-            or [".git", "node_modules", "__pycache__", ".venv", "venv",
-                "dist", "build", ".next", "target", "vendor", ".cache",
-                ".idea", ".vscode", "coverage", ".pytest_cache"]
+            or [
+                ".git",
+                "node_modules",
+                "__pycache__",
+                ".venv",
+                "venv",
+                "dist",
+                "build",
+                ".next",
+                "target",
+                "vendor",
+                ".cache",
+                ".idea",
+                ".vscode",
+                "coverage",
+                ".pytest_cache",
+            ]
         )
 
     # ── Public ────────────────────────────────────────────────────────────────
@@ -285,9 +323,11 @@ class FileAnalyzer:
         for dirpath, dirnames, filenames in os.walk(root):
             # Prune excluded dirs in-place (os.walk respects this)
             dirnames[:] = [
-                d for d in dirnames
-                if d not in self._exclude_dirs and not d.startswith(".")
-                   or d == ".github"  # keep .github for CI/CD detection
+                d
+                for d in dirnames
+                if d not in self._exclude_dirs
+                and not d.startswith(".")
+                or d == ".github"  # keep .github for CI/CD detection
             ]
             result.total_dirs += 1
             rel_dir = os.path.relpath(dirpath, root)
@@ -301,16 +341,25 @@ class FileAnalyzer:
                 # Config file check
                 cfg = self._match_config(filename, rel_path)
                 if cfg:
-                    if cfg.config_type in ("travis-ci", "circleci", "jenkins",
-                                           "azure-pipelines", "bitbucket"):
+                    if cfg.config_type in (
+                        "travis-ci",
+                        "circleci",
+                        "jenkins",
+                        "azure-pipelines",
+                        "bitbucket",
+                    ):
                         result.ci_cd_files.append(cfg)
                     else:
                         result.config_files.append(cfg)
 
                 # GitHub Actions
-                if _GH_ACTIONS_DIR in rel_path.replace("\\", "/") and filename.endswith((".yml", ".yaml")):
+                if _GH_ACTIONS_DIR in rel_path.replace("\\", "/") and filename.endswith(
+                    (".yml", ".yaml")
+                ):
                     result.gh_actions_files.append(rel_path)
-                    result.ci_cd_files.append(ConfigFileResult(rel_path, "github-actions"))
+                    result.ci_cd_files.append(
+                        ConfigFileResult(rel_path, "github-actions")
+                    )
 
                 # Language detection
                 language = self._detect_language(filename)
@@ -386,7 +435,7 @@ class FileAnalyzer:
     def _count_lines(path: str) -> int:
         """Count non-empty lines in a file; return 0 on read error."""
         try:
-            with open(path, "r", encoding="utf-8", errors="ignore") as fh:
+            with open(path, encoding="utf-8", errors="ignore") as fh:
                 return sum(1 for line in fh if line.strip())
         except OSError:
             return 0
@@ -418,9 +467,7 @@ class FileAnalyzer:
         return None
 
     @staticmethod
-    def _match_entry_point(
-        filename: str, rel_path: str
-    ) -> tuple[bool, str, str]:
+    def _match_entry_point(filename: str, rel_path: str) -> tuple[bool, str, str]:
         """Return (is_entry, entry_type, framework_hint) for a file."""
         lower = filename.lower()
         for pattern, entry_type, fw_hint in _ENTRY_POINT_PATTERNS:

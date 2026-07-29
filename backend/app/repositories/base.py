@@ -16,10 +16,10 @@ Usage::
     employee = await repo.get(employee_id)
 """
 
-from typing import Generic, TypeVar
 from collections.abc import Sequence
+from typing import Generic, TypeVar
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import Base
@@ -71,9 +71,7 @@ class BaseRepository(Generic[ModelT]):
         Returns:
             A sequence of model instances.
         """
-        result = await self._session.execute(
-            select(model).offset(offset).limit(limit)
-        )
+        result = await self._session.execute(select(model).offset(offset).limit(limit))
         return result.scalars().all()
 
     async def count(self, model: type[ModelT]) -> int:
@@ -85,9 +83,7 @@ class BaseRepository(Generic[ModelT]):
         Returns:
             Total number of rows.
         """
-        result = await self._session.execute(
-            select(func.count()).select_from(model)
-        )
+        result = await self._session.execute(select(func.count()).select_from(model))
         return result.scalar_one()
 
     # ── Write ─────────────────────────────────────────────────────────────────

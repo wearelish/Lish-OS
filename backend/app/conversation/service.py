@@ -51,7 +51,6 @@ from app.conversation.models import (
     StreamChunk,
 )
 from app.core.logging import get_logger
-from app.memory.context_manager import ContextManager
 from app.prompts.renderer import PromptRenderer
 from app.runtime.runtime import ChatRequest, Message
 
@@ -63,8 +62,8 @@ logger = get_logger(__name__)
 
 # Retry / timeout defaults
 _DEFAULT_MAX_RETRIES = 3
-_DEFAULT_RETRY_DELAY = 1.0   # seconds (doubles each retry)
-_DEFAULT_TIMEOUT = 120.0     # seconds
+_DEFAULT_RETRY_DELAY = 1.0  # seconds (doubles each retry)
+_DEFAULT_TIMEOUT = 120.0  # seconds
 _MEMORY_NAMESPACE = "conversation"
 
 
@@ -83,8 +82,8 @@ class ConversationService:
 
     def __init__(
         self,
-        runtime_manager: "RuntimeManager",
-        memory_manager: "MemoryManager | None" = None,
+        runtime_manager: RuntimeManager,
+        memory_manager: MemoryManager | None = None,
         prompt_renderer: PromptRenderer | None = None,
         max_retries: int = _DEFAULT_MAX_RETRIES,
         retry_delay: float = _DEFAULT_RETRY_DELAY,
@@ -155,8 +154,8 @@ class ConversationService:
                     timeout=request.timeout or self._default_timeout,
                 )
                 break
-            except asyncio.TimeoutError:
-                last_error = asyncio.TimeoutError(
+            except TimeoutError:
+                last_error = TimeoutError(
                     f"Runtime timed out after {request.timeout or self._default_timeout}s"
                 )
                 self._logger.warning(
@@ -176,7 +175,7 @@ class ConversationService:
                 last_error = exc
                 if attempt < self._max_retries:
                     retries += 1
-                    delay = self._retry_delay * (2 ** attempt)
+                    delay = self._retry_delay * (2**attempt)
                     self._logger.warning(
                         "conversation turn failed, retrying",
                         session_id=request.session_id,
@@ -224,7 +223,9 @@ class ConversationService:
             retries=retries,
         )
 
-        status = ConversationStatus.RETRIED if retries > 0 else ConversationStatus.SUCCESS
+        status = (
+            ConversationStatus.RETRIED if retries > 0 else ConversationStatus.SUCCESS
+        )
         return ConversationResponse(
             session_id=request.session_id,
             message=reply_text,
@@ -240,9 +241,7 @@ class ConversationService:
             },
         )
 
-    async def stream(
-        self, request: ConversationRequest
-    ) -> AsyncIterator[StreamChunk]:
+    async def stream(self, request: ConversationRequest) -> AsyncIterator[StreamChunk]:
         """Stream a conversation response token-by-token.
 
         The runtime is called with ``stream=True``. Since Ollama returns
@@ -285,7 +284,7 @@ class ConversationService:
                 self._runtime.chat(chat_req),
                 timeout=request.timeout or self._default_timeout,
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             yield StreamChunk(
                 session_id=request.session_id,
                 delta="",
@@ -318,9 +317,7 @@ class ConversationService:
                 done=is_last,
             )
 
-    async def list_models(
-        self, *, runtime_name: str | None = None
-    ) -> list[str]:
+    async def list_models(self, *, runtime_name: str | None = None) -> list[str]:
         """Return the model tags available on the specified runtime.
 
         Args:
@@ -377,9 +374,7 @@ class ConversationService:
 
     # ── Context management ────────────────────────────────────────────────────
 
-    async def _build_context(
-        self, request: ConversationRequest
-    ) -> ConversationContext:
+    async def _build_context(self, request: ConversationRequest) -> ConversationContext:
         """Build or restore a ConversationContext for this request.
 
         If ``request.history`` is provided explicitly, it takes precedence.
@@ -392,10 +387,7 @@ class ConversationService:
             A :class:`ConversationContext` ready for message assembly.
         """
         # Explicit system prompt override or renderer default
-        system_prompt = (
-            request.system_prompt
-            or self._renderer.render_chat_system()
-        )
+        system_prompt = request.system_prompt or self._renderer.render_chat_system()
 
         context = ConversationContext(
             session_id=request.session_id,
@@ -419,9 +411,7 @@ class ConversationService:
 
         return context
 
-    async def _load_context_from_memory(
-        self, context: ConversationContext
-    ) -> None:
+    async def _load_context_from_memory(self, context: ConversationContext) -> None:
         """Populate context.messages from persisted memory, if available."""
         if self._memory is None:
             return
@@ -433,6 +423,7 @@ class ConversationService:
             if entry is None:
                 return
             import json
+
             data = json.loads(entry.content)
             for turn in data.get("messages", []):
                 role_str = turn.get("role", "user")
@@ -456,6 +447,7 @@ class ConversationService:
             return
         try:
             import json
+
             payload = json.dumps(
                 {
                     "session_id": context.session_id,

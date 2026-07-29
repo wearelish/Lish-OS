@@ -25,7 +25,7 @@ GET  /api/v1/collaboration/{id}/workspace
 
 from __future__ import annotations
 
-import asyncio
+from datetime import UTC
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
@@ -40,10 +40,17 @@ logger = get_logger(__name__)
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
+
 class StartCollaborationRequest(BaseSchema):
-    goal: str = Field(min_length=1, description="Natural-language goal for the collaboration.")
-    session_id: str | None = Field(default=None, description="Optional session ID for memory continuity.")
-    metadata: dict[str, Any] = Field(default_factory=dict, description="Arbitrary caller metadata.")
+    goal: str = Field(
+        min_length=1, description="Natural-language goal for the collaboration."
+    )
+    session_id: str | None = Field(
+        default=None, description="Optional session ID for memory continuity."
+    )
+    metadata: dict[str, Any] = Field(
+        default_factory=dict, description="Arbitrary caller metadata."
+    )
 
 
 class CollaborationTaskResponse(BaseSchema):
@@ -179,9 +186,11 @@ class CollaborationListItem(BaseSchema):
 
 # ── Kernel accessor ───────────────────────────────────────────────────────────
 
+
 def _get_collaboration_manager():
     """Return the CollaborationManager from the kernel singleton."""
     from app.kernel import kernel as _k
+
     if not _k.is_initialized:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -209,6 +218,7 @@ def _get_session_or_404(collaboration_id: str):
 
 
 # ── Serialisation helpers ─────────────────────────────────────────────────────
+
 
 def _task_to_response(task: Any) -> CollaborationTaskResponse:
     return CollaborationTaskResponse(
@@ -254,6 +264,7 @@ def _session_to_status(session: Any) -> CollaborationStatusResponse:
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
+
 @router.post(
     "/start",
     response_model=CollaborationStatusResponse,
@@ -275,8 +286,11 @@ async def start_collaboration(
     # We need the collaboration_id immediately to return 202, so we pre-create
     # a session stub then run the actual pipeline in the background.
     import uuid
-    from datetime import datetime, timezone
-    from app.collaboration.collaboration_manager import CollaborationSession, CollaborationStatus
+    from datetime import datetime
+
+    from app.collaboration.collaboration_manager import (
+        CollaborationSession,
+    )
 
     collaboration_id = str(uuid.uuid4())
     session = CollaborationSession(
@@ -291,9 +305,10 @@ async def start_collaboration(
             await mgr._run_session(session, session_id=body.session_id)
         except Exception as exc:
             from app.collaboration.collaboration_manager import CollaborationStatus
+
             session.status = CollaborationStatus.FAILED
             session.error = str(exc)
-            session.completed_at = datetime.now(timezone.utc)
+            session.completed_at = datetime.now(UTC)
             logger.error(
                 "background collaboration failed",
                 collaboration_id=collaboration_id,
@@ -353,7 +368,9 @@ async def get_collaboration_timeline(collaboration_id: str) -> TimelineResponse:
     response_model=CollaborationResultResponse,
     summary="Get final merged collaboration result",
 )
-async def get_collaboration_results(collaboration_id: str) -> CollaborationResultResponse:
+async def get_collaboration_results(
+    collaboration_id: str,
+) -> CollaborationResultResponse:
     """Return the final merged result for a completed collaboration session.
 
     Returns 409 if the session has not yet completed.
@@ -361,17 +378,19 @@ async def get_collaboration_results(collaboration_id: str) -> CollaborationResul
     session = _get_session_or_404(collaboration_id)
 
     from app.collaboration.collaboration_manager import CollaborationStatus
-    if session.status not in (CollaborationStatus.COMPLETED, CollaborationStatus.FAILED):
+
+    if session.status not in (
+        CollaborationStatus.COMPLETED,
+        CollaborationStatus.FAILED,
+    ):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Session '{collaboration_id}' is still {session.status.name}. "
-                   "Wait for COMPLETED status before fetching results.",
+            "Wait for COMPLETED status before fetching results.",
         )
 
     merged = session.merged_result
-    conflicts_raw = (
-        session.conflict_report.conflicts if session.conflict_report else []
-    )
+    conflicts_raw = session.conflict_report.conflicts if session.conflict_report else []
 
     narrative = ""
     sections: list[MergedSectionResponse] = []

@@ -45,7 +45,6 @@ def _get_employee_service() -> Any:
     Late-imports break the circular dependency chain:
     employees.py → kernel/__init__.py → application.py → router.py → employees.py
     """
-    from app.employees.employee_manager import EmployeeManager
     from app.kernel import kernel
     from app.services.employee import EmployeeService
 
