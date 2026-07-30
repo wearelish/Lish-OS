@@ -1,0 +1,1060 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "All Docker containers start successfully (nginx, backend, frontend, postgres, redis, ollama)": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467074
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327488363
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327751225
+      }
+    ],
+    "All services reach healthy status within 120 seconds": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467118
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327760913
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327989914
+      }
+    ],
+    "No critical errors in any container logs during startup": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467162
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785328002694
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785328498051
+      }
+    ],
+    "All required volumes are created and mounted properly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467204
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785328503382
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785328861396
+      }
+    ],
+    "PostgreSQL accepts connections and responds to queries": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467243
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785328867455
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329006013
+      }
+    ],
+    "Redis accepts connections and responds to commands": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467278
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329012569
+      }
+    ],
+    "Ollama service is reachable and API responds": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467314
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329017765
+      }
+    ],
+    "All services pass their built-in health checks": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467347
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329023700
+      }
+    ],
+    "Backend health endpoint returns 200 status": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467380
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329030586
+      }
+    ],
+    "API documentation (Swagger UI) is accessible": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467413
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329036476
+      }
+    ],
+    "All registered routes are discoverable": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467447
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329041944
+      }
+    ],
+    "CORS headers are properly configured": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467480
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329046778
+      }
+    ],
+    "Frontend serves successfully on http://localhost": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467513
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329051453
+      }
+    ],
+    "Frontend can make successful API calls to backend": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467586
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329057958
+      }
+    ],
+    "Static assets load properly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467621
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329064249
+      }
+    ],
+    "No critical JavaScript errors in browser console": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467662
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329068681
+      }
+    ],
+    "Kernel initializes all subsystems in correct dependency order": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467698
+      },
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785329074507
+      }
+    ],
+    "RuntimeManager, MemoryManager, ToolManager start successfully": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467730
+      }
+    ],
+    "EmployeeRegistry and EmployeeManager initialize properly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467768
+      }
+    ],
+    "Orchestrator is wired with all required subsystems": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467804
+      }
+    ],
+    "No components remain in ERROR state": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467850
+      }
+    ],
+    "Ollama runtime is registered and accessible": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467886
+      }
+    ],
+    "Default runtime is set to \"ollama\"": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467920
+      }
+    ],
+    "Runtime health check passes": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327467985
+      }
+    ],
+    "Can list available models (even if empty initially)": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468020
+      }
+    ],
+    "Runtime can handle basic generate/chat requests": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468054
+      }
+    ],
+    "InProcessMemoryStore is registered as default provider": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468088
+      }
+    ],
+    "Memory provider health checks pass": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468121
+      }
+    ],
+    "Basic memory operations (store, retrieve) function correctly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468160
+      }
+    ],
+    "Context manager maintains session state properly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468201
+      }
+    ],
+    "Tool Manager initializes successfully": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468231
+      }
+    ],
+    "Can list registered tools and their schemas": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468270
+      }
+    ],
+    "Tool execution pipeline validates parameters correctly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468306
+      }
+    ],
+    "Tool results are properly structured": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468338
+      }
+    ],
+    "Employee Registry discovers and registers employee types": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468372
+      }
+    ],
+    "All registered employee types have proper metadata": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468406
+      }
+    ],
+    "Employee factory can instantiate employees with dependencies": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468444
+      }
+    ],
+    "Employee type information is properly exposed": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468477
+      }
+    ],
+    "ConversationService initializes with runtime and memory dependencies": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468514
+      }
+    ],
+    "Can handle basic chat requests": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468546
+      }
+    ],
+    "Conversation context is maintained across interactions": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468587
+      }
+    ],
+    "Proper error handling for malformed requests": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468625
+      }
+    ],
+    "TaskPlanner can classify engineering goals by category": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468660
+      }
+    ],
+    "Complexity estimation works for various goal types": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468696
+      }
+    ],
+    "Task breakdown produces actionable sub-tasks": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468730
+      }
+    ],
+    "Required agent types are correctly identified": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468771
+      }
+    ],
+    "TaskDispatcher correctly routes tasks to suitable employee types": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468807
+      }
+    ],
+    "Load balancing works when multiple employees of same type exist": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468838
+      }
+    ],
+    "Dependency resolution prevents conflicting task assignments": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468879
+      }
+    ],
+    "Proper error handling for unroutable tasks": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468914
+      }
+    ],
+    "TaskExecutor can successfully execute assigned tasks": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468946
+      }
+    ],
+    "Employee instances receive proper context and tools": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327468979
+      }
+    ],
+    "Task results are captured and structured correctly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469014
+      }
+    ],
+    "Execution timeouts and error recovery work properly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469046
+      }
+    ],
+    "ResultAggregator can combine results from multiple workers": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469079
+      }
+    ],
+    "Final execution summaries are coherent and complete": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469113
+      }
+    ],
+    "Conflicting results are identified and flagged": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469184
+      }
+    ],
+    "Aggregation handles partial failures gracefully": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469221
+      }
+    ],
+    "CollaborationManager can coordinate multiple employee types": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469261
+      }
+    ],
+    "Dependency resolution prevents deadlocks": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469293
+      }
+    ],
+    "Shared workspace provides proper isolation and sharing": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469332
+      }
+    ],
+    "Conflict resolution works for overlapping tasks": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469363
+      }
+    ],
+    "EmployeeManager can spawn and manage multiple employee instances": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469396
+      }
+    ],
+    "Resource allocation works properly across employees": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469429
+      }
+    ],
+    "Employee lifecycle management (create, execute, cleanup) functions": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469464
+      }
+    ],
+    "Proper isolation between employee instances": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469496
+      }
+    ],
+    "EngineeringManager can create new engineering sessions": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469535
+      }
+    ],
+    "Session initialization includes proper goal interpretation": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469569
+      }
+    ],
+    "Session state is properly tracked and persisted": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469604
+      }
+    ],
+    "Multiple concurrent sessions are supported": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469638
+      }
+    ],
+    "GoalInterpreter correctly categorizes different types of requests": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469675
+      }
+    ],
+    "Complexity assessment produces reasonable estimates": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469716
+      }
+    ],
+    "Required agent identification is accurate": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469752
+      }
+    ],
+    "Keyword matching works for domain-specific terminology": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469790
+      }
+    ],
+    "ExecutionSupervisor tracks worker progress accurately": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469821
+      }
+    ],
+    "Timeout handling works for long-running tasks": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469854
+      }
+    ],
+    "Progress reporting provides meaningful status updates": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469888
+      }
+    ],
+    "Error escalation and recovery procedures function": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469921
+      }
+    ],
+    "ValidationEngine can run various types of quality checks": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469955
+      }
+    ],
+    "Test execution integration works properly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327469990
+      }
+    ],
+    "Code quality metrics are captured accurately": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470021
+      }
+    ],
+    "Validation results influence session outcomes": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470054
+      }
+    ],
+    "Engineering session is created successfully": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470088
+      }
+    ],
+    "Goal is properly interpreted and categorized": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470121
+      }
+    ],
+    "Required workers are identified and assigned": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470160
+      }
+    ],
+    "Task execution proceeds without critical errors": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470195
+      }
+    ],
+    "Final validation produces meaningful results": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470252
+      }
+    ],
+    "Engineering report is generated and accessible": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470300
+      }
+    ],
+    "Complex goal is properly decomposed into subtasks": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470339
+      }
+    ],
+    "Multiple worker types collaborate effectively": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470374
+      }
+    ],
+    "Database integration works properly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470411
+      }
+    ],
+    "Authentication components are correctly implemented": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470451
+      }
+    ],
+    "All CRUD operations are functional": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470493
+      }
+    ],
+    "Comprehensive validation passes": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470529
+      }
+    ],
+    "System handles worker failures gracefully": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470565
+      }
+    ],
+    "Retry logic works for transient errors": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470602
+      }
+    ],
+    "Permanent failures are detected and reported": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470642
+      }
+    ],
+    "Session state remains consistent during recovery": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470678
+      }
+    ],
+    "Error details are captured and logged properly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470712
+      }
+    ],
+    "API response times are measured and within acceptable limits": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470745
+      }
+    ],
+    "Memory usage is tracked and remains stable": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470779
+      }
+    ],
+    "Database query performance is acceptable": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470815
+      }
+    ],
+    "AI model inference times are reasonable": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470853
+      }
+    ],
+    "System handles multiple concurrent API requests": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470894
+      }
+    ],
+    "Multiple engineering sessions can run simultaneously": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470931
+      }
+    ],
+    "Resource contention is managed properly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327470967
+      }
+    ],
+    "Performance degrades gracefully under load": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471002
+      }
+    ],
+    "Memory usage is bounded and doesn't grow indefinitely": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471035
+      }
+    ],
+    "Database connections are properly pooled and released": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471071
+      }
+    ],
+    "Temporary files and resources are cleaned up": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471110
+      }
+    ],
+    "Long-running sessions don't leak resources": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471148
+      }
+    ],
+    "Repository operations work with local file systems": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471185
+      }
+    ],
+    "Git integration functions properly (if available)": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471220
+      }
+    ],
+    "Code generation and modification workflows function": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471258
+      }
+    ],
+    "File system permissions and access control work": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471300
+      }
+    ],
+    "Knowledge systems integrate with other components": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471367
+      }
+    ],
+    "Information retrieval works for engineering contexts": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471403
+      }
+    ],
+    "Knowledge updates and maintenance function properly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471437
+      }
+    ],
+    "Search and indexing systems perform adequately": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471470
+      }
+    ],
+    "Event publishing and subscription work correctly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471505
+      }
+    ],
+    "Event ordering and delivery are reliable": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471538
+      }
+    ],
+    "Event persistence (if implemented) functions properly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471572
+      }
+    ],
+    "Notification systems integrate with workflows": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471611
+      }
+    ],
+    "All subsystems work together without conflicts": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471656
+      }
+    ],
+    "Cross-component communication is reliable": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471688
+      }
+    ],
+    "Data flows properly between all layers": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471721
+      }
+    ],
+    "System maintains stability under normal operations": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471755
+      }
+    ],
+    "Monitoring and observability systems function": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471790
+      }
+    ],
+    "All 32 verification tasks pass their acceptance criteria": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471827
+      }
+    ],
+    "Performance metrics meet or exceed established baselines": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471862
+      }
+    ],
+    "Property-based tests demonstrate system reliability": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471899
+      }
+    ],
+    "End-to-end workflows complete successfully": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471944
+      }
+    ],
+    "System demonstrates stability under normal and stress conditions": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327471978
+      }
+    ],
+    "Error recovery mechanisms function properly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327472016
+      }
+    ],
+    "All components integrate seamlessly": [
+      {
+        "executionId": "55eb4843-0adc-4d50-94bb-f02f41586450",
+        "chatSessionId": "sess_d27e2493-1118-4f03-8d34-2b5c3327008f",
+        "timestamp": 1785327472058
+      }
+    ]
+  }
+}

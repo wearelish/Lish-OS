@@ -13,6 +13,9 @@ shell_tool.py       ShellTool — safe subprocess execution.
 python_tool.py      PythonTool — isolated Python script execution.
 file_tool.py        FileTool — safe workspace filesystem operations.
 base.py             Sprint 2 BaseTool stub (preserved for compat).
+
+PHASE 2 Addition:
+code_generation/    Code generation tools for real file creation and modification.
 """
 
 from app.tools.base_tool import (
@@ -38,9 +41,18 @@ from app.tools.tool_ranking import RankedCandidate, ToolRanking
 from app.tools.tool_registry import ToolRegistry
 from app.tools.tool_selector import ToolSelector
 
+# PHASE 2: Import code generation tools
+from app.employees.code_generation.code_tools import (
+    CreatePythonFileTool,
+    CreateTypeScriptFileTool, 
+    ModifyFileTool,
+    ReadFileTool,
+    ListDirectoryTool,
+)
+
 
 def register_default_tools(manager: ToolManager) -> None:
-    """Register ShellTool, PythonTool, and FileTool with *manager* synchronously.
+    """Register default tools including PHASE 2 code generation tools with *manager*.
 
     Uses the registry directly to avoid event-loop conflicts.
     Idempotent — calling this function a second time on a manager that
@@ -49,7 +61,21 @@ def register_default_tools(manager: ToolManager) -> None:
     Args:
         manager: The :class:`ToolManager` to register the tools into.
     """
-    for tool in (ShellTool(), PythonTool(), FileTool()):
+    # Original tools
+    original_tools = [ShellTool(), PythonTool(), FileTool()]
+    
+    # PHASE 2: Code generation tools
+    code_gen_tools = [
+        CreatePythonFileTool(),
+        CreateTypeScriptFileTool(),
+        ModifyFileTool(),
+        ReadFileTool(),
+        ListDirectoryTool(),
+    ]
+    
+    all_tools = original_tools + code_gen_tools
+    
+    for tool in all_tools:
         try:
             manager._registry.add(tool)
         except ValueError:

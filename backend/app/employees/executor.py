@@ -628,7 +628,6 @@ class TaskExecutor:
                     task_result = await employee_instance.run(
                         instruction,
                         session_id=session_id or str(uuid.uuid4()),
-                        task_id=task_id,
                         tools_allowed=tools_allowed or [],
                         **(caller_metadata or {}),
                     )

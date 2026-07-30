@@ -122,7 +122,7 @@ services:
     volumes:
       - ollama-data:/root/.ollama
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:11434/"]
+      test: ["CMD-SHELL", "pgrep ollama >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5

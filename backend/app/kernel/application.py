@@ -14,7 +14,7 @@ independent application instances (useful in tests).
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import ORJSONResponse
+from fastapi.responses import JSONResponse
 
 from app.api.v1.router import router as v1_router
 from app.core.config import get_settings
@@ -46,8 +46,8 @@ def create_app() -> FastAPI:
         docs_url="/api/docs",
         redoc_url="/api/redoc",
         openapi_url="/api/openapi.json",
-        # ORJSONResponse is significantly faster than the default JSONResponse
-        default_response_class=ORJSONResponse,
+        # JSONResponse default
+        default_response_class=JSONResponse,
         lifespan=lifespan,
     )
 

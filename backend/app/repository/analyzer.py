@@ -33,6 +33,7 @@ from app.repository.dependency_analyzer import DependencyAnalyzer
 from app.repository.file_analyzer import FileAnalyzer
 from app.repository.framework_detector import FrameworkDetector
 from app.repository.summary_generator import ProjectSummaryGenerator
+from app.repository.knowledge_graph import KnowledgeGraphBuilder, KnowledgeGraphQueryEngine
 
 logger = get_logger(__name__)
 
@@ -71,6 +72,7 @@ class RepositoryAnalyzer:
         self._dep_analyzer = DependencyAnalyzer()
         self._arch_analyzer = ArchitectureAnalyzer()
         self._summary_gen = ProjectSummaryGenerator()
+        self._kg_builder = KnowledgeGraphBuilder("")  # Will be set per analysis
 
     # ── Public API ────────────────────────────────────────────────────────────
 
@@ -122,6 +124,13 @@ class RepositoryAnalyzer:
             "health_score": 0,
             "health_breakdown": {},
             "all_file_paths": [],
+            # PHASE 1: Repository Intelligence fields
+            "knowledge_graph": {},
+            "circular_dependencies": [],
+            "unused_files": [],
+            "ownership_distribution": {},
+            "architectural_violations": [],
+            "safe_modification_zones": [],
         }
 
         asyncio.create_task(
@@ -316,6 +325,33 @@ class RepositoryAnalyzer:
         score, breakdown = self._summary_gen.score(partial)
         project_type = self._summary_gen.infer_project_type(partial)
 
+        # ── Step 9: Build Knowledge Graph (PHASE 1) ───────────────────────────
+        logger.debug("Starting knowledge graph construction...")
+        try:
+            self._kg_builder.root_path = str(root)
+            knowledge_graph = self._kg_builder.build_knowledge_graph(
+                dependency_nodes=dep_graph,
+                architecture_layers=arch_layers,
+                file_analysis=partial,
+            )
+            
+            # Create query engine and extract key insights
+            query_engine = KnowledgeGraphQueryEngine(knowledge_graph)
+            kg_export = query_engine.export_knowledge_graph()
+            safe_zones = query_engine.find_safe_modification_zones()
+            violations = query_engine.get_architectural_violations()
+            
+            logger.info("Knowledge graph built successfully", 
+                       modules=len(knowledge_graph.modules),
+                       circular_groups=len(knowledge_graph.circular_groups))
+        except Exception as e:
+            logger.error("Knowledge graph construction failed", error=str(e), exc_info=True)
+            # Continue without knowledge graph
+            kg_export = {}
+            safe_zones = {}
+            violations = []
+            knowledge_graph = None
+
         return {
             **partial,
             "project_name": root.name,
@@ -325,6 +361,13 @@ class RepositoryAnalyzer:
             "health_score": score,
             "health_breakdown": breakdown,
             "all_file_paths": all_file_paths,
+            # PHASE 1: Repository Intelligence results
+            "knowledge_graph": kg_export,
+            "circular_dependencies": knowledge_graph.circular_groups if knowledge_graph else [],
+            "unused_files": knowledge_graph.unused_modules if knowledge_graph else [],
+            "ownership_distribution": knowledge_graph.ownership_map if knowledge_graph else {},
+            "architectural_violations": violations,
+            "safe_modification_zones": safe_zones,
         }
 
     # ── Builder helpers ───────────────────────────────────────────────────────

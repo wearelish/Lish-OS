@@ -107,19 +107,41 @@ class DependencyAnalyzer:
                 "imported_by": [],
                 "is_entry_point": False,
                 "is_external": False,
+                # Enhanced fields for PHASE 1
+                "circular_dependencies": [],
+                "is_unused": False,
+                "ownership": self._detect_ownership(rel_path),
+                "dependency_depth": 0,
+                "fanin": 0,
+                "fanout": len(imp.internal + imp.external),
             }
 
-        # Second pass: fill imported_by
+        # Second pass: fill imported_by and detect relationships
         for rel_path, node in nodes.items():
             for imp_module in node["imports"]:
                 # Find which node this resolves to
                 for other_path, other_node in nodes.items():
                     if other_node["module"] == imp_module and other_path != rel_path:
                         other_node["imported_by"].append(node["module"])
+                        other_node["fanin"] += 1
+
+        # Third pass: detect circular dependencies and unused files
+        circular_deps = self._detect_circular_dependencies(nodes)
+        unused_files = self._detect_unused_files(nodes, source_lines)
+        
+        # Update nodes with analysis results
+        for rel_path, node in nodes.items():
+            if rel_path in circular_deps:
+                node["circular_dependencies"] = circular_deps[rel_path]
+            if rel_path in unused_files:
+                node["is_unused"] = True
+            node["dependency_depth"] = self._calculate_dependency_depth(node, nodes)
 
         logger.debug(
-            "dependency_analyzer: graph built",
+            "dependency_analyzer: enhanced graph built",
             nodes=len(nodes),
+            circular_deps=len(circular_deps),
+            unused_files=len(unused_files),
         )
         return list(nodes.values())
 
@@ -215,3 +237,157 @@ class DependencyAnalyzer:
         if lang == "python":
             return norm.replace("/", ".").removesuffix(".py").removesuffix(".pyi")
         return norm
+
+    def _detect_ownership(self, rel_path: str) -> str:
+        """Detect likely ownership/responsibility of a file based on path patterns."""
+        norm_path = rel_path.replace("\\", "/").lower()
+        
+        # API/Route ownership
+        if any(x in norm_path for x in ["/api/", "/routes/", "/handlers/"]):
+            return "api"
+        
+        # Core business logic
+        if any(x in norm_path for x in ["/services/", "/business/", "/domain/"]):
+            return "business_logic"
+            
+        # Data layer
+        if any(x in norm_path for x in ["/models/", "/entities/", "/repositories/", "/dao/"]):
+            return "data_layer"
+            
+        # Infrastructure
+        if any(x in norm_path for x in ["/infrastructure/", "/config/", "/utils/", "/core/"]):
+            return "infrastructure"
+            
+        # Frontend
+        if any(x in norm_path for x in ["/frontend/", "/ui/", "/components/", "/pages/"]):
+            return "frontend"
+            
+        # Testing
+        if any(x in norm_path for x in ["/test", "/spec", "test_", "_test"]):
+            return "testing"
+            
+        # Scripts and tools
+        if any(x in norm_path for x in ["/scripts/", "/tools/", "/bin/"]):
+            return "tooling"
+            
+        return "general"
+
+    def _detect_circular_dependencies(self, nodes: dict[str, dict]) -> dict[str, list[str]]:
+        """Detect circular import dependencies using DFS."""
+        circular_deps = {}
+        visited = set()
+        rec_stack = set()
+        
+        def dfs(node_path: str, path: list[str]) -> bool:
+            if node_path in rec_stack:
+                # Found cycle - extract the cycle
+                cycle_start = path.index(node_path)
+                cycle = path[cycle_start:] + [node_path]
+                for cycle_node in cycle[:-1]:  # Don't include the duplicate end node
+                    if cycle_node not in circular_deps:
+                        circular_deps[cycle_node] = []
+                    circular_deps[cycle_node].extend([n for n in cycle if n != cycle_node])
+                return True
+                
+            if node_path in visited:
+                return False
+                
+            visited.add(node_path)
+            rec_stack.add(node_path)
+            
+            # Check imports
+            node = nodes.get(node_path, {})
+            for imp_module in node.get("imports", []):
+                # Find the file that provides this module
+                for other_path, other_node in nodes.items():
+                    if other_node.get("module") == imp_module and other_path != node_path:
+                        if dfs(other_path, path + [node_path]):
+                            return True
+                        break
+                        
+            rec_stack.remove(node_path)
+            return False
+        
+        # Run DFS from each unvisited node
+        for node_path in nodes:
+            if node_path not in visited:
+                dfs(node_path, [])
+        
+        # Remove duplicates from circular dependency lists
+        for path, cycles in circular_deps.items():
+            circular_deps[path] = list(set(cycles))
+            
+        return circular_deps
+
+    def _detect_unused_files(self, nodes: dict[str, dict], source_lines: dict[str, list[str]]) -> set[str]:
+        """Detect files that are never imported and don't appear to be entry points."""
+        unused = set()
+        
+        for rel_path, node in nodes.items():
+            # Skip if it has incoming dependencies (is imported by someone)
+            if node.get("imported_by"):
+                continue
+                
+            # Skip if it looks like an entry point
+            if self._looks_like_entry_point(rel_path, source_lines.get(rel_path, [])):
+                continue
+                
+            # Skip test files (they're run by test frameworks, not imported)
+            norm_path = rel_path.replace("\\", "/").lower()
+            if any(x in norm_path for x in ["/test", "/spec", "test_", "_test"]):
+                continue
+                
+            # Skip configuration and script files
+            if any(norm_path.endswith(ext) for ext in [".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf"]):
+                continue
+                
+            unused.add(rel_path)
+            
+        return unused
+
+    def _looks_like_entry_point(self, rel_path: str, lines: list[str]) -> bool:
+        """Check if a file looks like an application entry point."""
+        # Check for common entry point patterns
+        content = "\n".join(lines).lower()
+        
+        # Python entry points
+        if 'if __name__ == "__main__"' in content:
+            return True
+        if any(x in content for x in ["uvicorn.run", "app.run", "fastapi.run", "flask.run"]):
+            return True
+            
+        # TypeScript/JavaScript entry points  
+        if any(x in content for x in ["express()", "app.listen", "server.listen"]):
+            return True
+            
+        # Check filename patterns
+        filename = rel_path.split("/")[-1].lower()
+        if filename in ["main.py", "app.py", "server.py", "index.js", "main.js", "server.js", "index.ts", "main.ts"]:
+            return True
+            
+        return False
+
+    def _calculate_dependency_depth(self, node: dict, all_nodes: dict[str, dict]) -> int:
+        """Calculate the maximum depth of dependencies for this node."""
+        visited = set()
+        
+        def dfs_depth(current_module: str, depth: int) -> int:
+            if current_module in visited:
+                return depth
+            visited.add(current_module)
+            
+            max_depth = depth
+            # Find the node for this module
+            current_node = None
+            for path, n in all_nodes.items():
+                if n.get("module") == current_module:
+                    current_node = n
+                    break
+                    
+            if current_node:
+                for imp in current_node.get("imports", []):
+                    max_depth = max(max_depth, dfs_depth(imp, depth + 1))
+                    
+            return max_depth
+            
+        return dfs_depth(node.get("module", ""), 0)

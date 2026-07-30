@@ -282,6 +282,8 @@ class Kernel:
         )
 
         # 15. EngineeringManager — autonomous software engineering engine
+        from app.engineering.engineering_manager import EngineeringManager
+
         self._engineering_manager = EngineeringManager(
             task_planner=self._task_planner,
             collaboration_manager=self._collaboration_manager,

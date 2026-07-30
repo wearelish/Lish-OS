@@ -1,7 +1,7 @@
 # ── Web framework ─────────────────────────────────────────────
 fastapi==0.115.5
 uvicorn[standard]==0.32.1
-orjson==3.10.12
+# orjson==3.10.12  # Commented out due to Python 3.14 compatibility
 
 # ── Settings / config ─────────────────────────────────────────
 pydantic-settings==2.6.1
