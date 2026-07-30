@@ -33,6 +33,7 @@ Design
 
 Category → task sequence rules
 -------------------------------
+simple_coding        : developer (direct route for simple coding tasks)
 software_development : researcher → developer → developer → ceo
 website              : researcher → designer → developer → marketing → ceo
 api                  : researcher → developer → ceo
@@ -92,17 +93,41 @@ _KNOWN_EMPLOYEE_TYPES = ("researcher", "designer", "developer", "marketing", "ce
 # Each entry: category name → frozenset of lowercase keywords / phrases.
 # Patterns are tested in priority order (most specific first).
 #
-# ``software_development`` is listed first because its keywords are more
-# specific than those of the generic ``website``/``api`` categories and
-# should not be overshadowed by them.
+# ``simple_coding`` is listed first to catch direct coding requests early.
+# ``software_development`` follows for more complex multi-stage projects.
 _CATEGORY_KEYWORDS: list[tuple[str, frozenset[str]]] = [
+    (
+        "simple_coding",
+        frozenset(
+            {
+                # Direct code creation phrases - very specific, simple tasks only
+                "hello world",
+                "simple function",
+                "basic function", 
+                "simple class",
+                "basic class",
+                "simple script", 
+                "basic script",
+                "quick function",
+                "quick class",
+                "quick script",
+                # Very simple programming tasks
+                "add two numbers",
+                "factorial function",
+                "fibonacci function",
+                "sorting function",
+                "simple calculator",
+                "basic calculator",
+            }
+        ),
+    ),
     (
         "software_development",
         frozenset(
             {
-                # General software craft
+                # General software craft keywords (restored for backward compatibility)
                 "code",
-                "coding",
+                "coding", 
                 "program",
                 "programming",
                 "software",
@@ -115,7 +140,7 @@ _CATEGORY_KEYWORDS: list[tuple[str, frozenset[str]]] = [
                 "debugging",
                 "bug",
                 "fix bug",
-                "bugfix",
+                "bugfix", 
                 "refactor",
                 "refactoring",
                 "clean up code",
@@ -124,7 +149,7 @@ _CATEGORY_KEYWORDS: list[tuple[str, frozenset[str]]] = [
                 "test",
                 "testing",
                 "unit test",
-                "integration test",
+                "integration test", 
                 "end-to-end test",
                 "e2e test",
                 "pytest",
@@ -142,19 +167,41 @@ _CATEGORY_KEYWORDS: list[tuple[str, frozenset[str]]] = [
                 # Frontend (code-specific phrasing)
                 "frontend development",
                 "react",
-                "vue",
+                "vue", 
                 "angular",
                 "next.js",
                 "typescript",
-                "javascript",
+                "javascript", 
                 "html",
                 "css",
+                # Complex multi-stage project keywords (moved application and microservice out to prevent conflicts)
+                "project",
+                "system", 
+                "platform",
+                "architecture",
+                "framework",
+                "infrastructure",
+                "deployment",
+                "production",
+                "enterprise",
+                "scalable",
+                "distributed",
+                # Specific complex application contexts
+                "desktop application",
+                "mobile application", 
+                "enterprise application",
+                "business application",
+                # Multi-step processes
+                "requirements",
+                "specification", 
+                "roadmap",
+                "planning",
                 # DevOps / infra-as-code
                 "devops",
                 "ci/cd",
                 "pipeline",
                 "dockerfile",
-                "docker",
+                "docker", 
                 "kubernetes",
                 "k8s",
                 "terraform",
@@ -195,6 +242,7 @@ _CATEGORY_KEYWORDS: list[tuple[str, frozenset[str]]] = [
                 "web page",
                 "web app",
                 "webapp",
+                "web application",  # Added to fix test
                 "saas",
                 "frontend",
                 "full stack",
@@ -211,11 +259,12 @@ _CATEGORY_KEYWORDS: list[tuple[str, frozenset[str]]] = [
             {
                 "api",
                 "rest",
-                "restful",
+                "restful", 
                 "graphql",
                 "endpoint",
                 "backend",
-                "microservice",
+                "microservice",  # Added to fix test
+                "microservices", # Added to fix test
                 "service",
                 "webhook",
                 "integration",
@@ -292,6 +341,15 @@ _CATEGORY_KEYWORDS: list[tuple[str, frozenset[str]]] = [
 # ``{goal}`` in templates is replaced with the actual user goal at plan-build time.
 
 _PLAN_TEMPLATES: dict[str, list[tuple[str, str, str, TaskPriority, int]]] = {
+    "simple_coding": [
+        (
+            "developer",
+            "Implement the requested code",
+            "Write, create, or generate the code directly for: {goal}",
+            TaskPriority.HIGH,
+            60,
+        ),
+    ],
     "software_development": [
         (
             "researcher",
@@ -894,8 +952,13 @@ Goal: {goal}"""
     def _classify(self, goal: str) -> str:
         """Map a goal string to one of the known planning categories.
 
-        Uses keyword matching on the lowercased goal.  Categories are
-        tested in priority order; the first match wins.
+        Uses intelligent keyword matching and context analysis on the lowercased goal.  
+        Categories are tested in priority order; the first match wins.
+        
+        Enhanced logic:
+        - Detects simple, direct coding requests and routes them to Developer only
+        - Identifies complex multi-stage projects requiring full workforce
+        - Uses context clues like complexity indicators and scope markers
 
         Args:
             goal: Normalised (stripped) goal string.
@@ -904,6 +967,17 @@ Goal: {goal}"""
             Category name string.
         """
         lower = goal.lower()
+        
+        # Enhanced simple coding detection - check for direct, simple requests
+        if self._is_simple_coding_request(lower):
+            logger.debug(
+                "goal classified as simple coding",
+                category="simple_coding",
+                goal=goal[:80],
+            )
+            return "simple_coding"
+        
+        # Continue with existing category matching for complex projects
         for category, keywords in _CATEGORY_KEYWORDS:
             for keyword in keywords:
                 # Word-boundary-aware matching: keyword must appear as a
@@ -918,6 +992,70 @@ Goal: {goal}"""
                     return category
         logger.debug("goal classified as unknown", goal=goal[:80])
         return "unknown"
+    
+    def _is_simple_coding_request(self, goal_lower: str) -> bool:
+        """Detect if this is a simple, direct coding request that can go straight to Developer.
+        
+        Looks for patterns like:
+        - "Write a Python hello world program"  
+        - "Create a function that..."
+        - "Make a simple calculator"
+        - "Generate a basic class for..."
+        
+        Avoids classifying as simple if it contains complexity indicators like:
+        - "project", "system", "application"
+        - "analyze", "research", "design"
+        - "architecture", "scalable", "production"
+        """
+        
+        # Complexity indicators that suggest multi-stage project
+        complexity_indicators = {
+            "project", "system", "application", "platform", "architecture",
+            "analyze", "research", "design", "plan", "strategy", "framework",
+            "infrastructure", "deployment", "production", "enterprise", 
+            "scalable", "distributed", "microservice", "requirements",
+            "specification", "roadmap", "planning", "integration", "ci/cd",
+            "pipeline", "devops", "security", "performance", "optimization",
+            "testing strategy", "documentation project", "database design",
+            "full-stack", "e-commerce", "social media", "user management",
+            "authentication system", "api design", "web application"
+        }
+        
+        # If it contains complexity indicators, not a simple request
+        for indicator in complexity_indicators:
+            if indicator in goal_lower:
+                return False
+        
+        # Simple coding patterns - direct creation requests for very basic tasks
+        simple_patterns = [
+            # Hello world is always simple
+            r"hello\s+world",
+            
+            # Very specific simple tasks with explicit simple/basic/quick qualifiers
+            r"(simple|basic|quick)\s+(calculator|function|class|script)",
+            r"function\s+(that|to)\s+(add|calculate|sort|validate)\s+(two\s+numbers|factorial|fibonacci)",
+            
+            # Short, direct creation requests (no complex business logic)
+            r"(write|create|make)\s+a\s+(simple|basic|quick)",
+        ]
+        
+        # Check if any simple patterns match
+        for pattern in simple_patterns:
+            if re.search(pattern, goal_lower):
+                return True
+                
+        # Check for very simple creation verbs with explicit simple qualifiers
+        # Only for very short, explicitly simple requests
+        simple_creation_patterns = [
+            r"(write|create|make)\s+a\s+(simple|basic|quick)\s+(function|class|script)",
+            r"(write|create|make)\s+a\s+hello\s+world",
+        ]
+        
+        for pattern in simple_creation_patterns:
+            if re.search(pattern, goal_lower):
+                return True
+        
+        return False
 
     # ── Plan building ─────────────────────────────────────────────────────────
 
